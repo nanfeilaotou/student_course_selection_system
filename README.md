@@ -45,7 +45,7 @@
    CREATE DATABASE DatabasePrinciplesXSCJ;
    GO
    ```
-   * 执行DatabaseScripts/CreateTables.sql
+   * 执行根目录下的CreateTables.sql
 
 ## ⚠️ 注意事项
 
