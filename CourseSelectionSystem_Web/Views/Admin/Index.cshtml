@@ -1,0 +1,791 @@
+﻿@* Views/Admin/Index.cshtml *@
+@{
+    ViewData["Title"] = "管理面板";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    body {
+        font-family: 'Consolas', 'Microsoft YaHei', monospace;
+        background: #f5f5f5;
+    }
+
+    /* 头部样式 */
+    .admin-header {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        color: white;
+        padding: 20px 25px;
+        border-bottom: 3px solid #dc3545;
+        margin-bottom: 20px;
+    }
+
+    .admin-header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .admin-title {
+        font-size: 24px;
+        font-weight: bold;
+        color: white;
+    }
+
+    .admin-subtitle {
+        font-size: 14px;
+        color: #aaa;
+        margin-top: 5px;
+    }
+
+    .admin-controls {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+    }
+
+    /* 主容器 */
+    .admin-container {
+        display: flex;
+        gap: 20px;
+        padding: 0 20px;
+        max-width: 1600px;
+        margin: 0 auto;
+    }
+
+    /* 左侧菜单 */
+    .query-menu {
+        width: 300px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        padding: 20px;
+        height: calc(100vh - 150px);
+        overflow-y: auto;
+    }
+
+    .menu-title {
+        font-size: 18px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #dc3545;
+    }
+
+    .query-item {
+        padding: 15px;
+        margin-bottom: 10px;
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.3s;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+        .query-item:hover {
+            background: #e9ecef;
+            border-color: #dc3545;
+            transform: translateX(5px);
+        }
+
+        .query-item.active {
+            background: #dc3545;
+            color: white;
+            border-color: #dc3545;
+        }
+
+    .query-number {
+        display: inline-block;
+        width: 24px;
+        height: 24px;
+        background: #6c757d;
+        color: white;
+        border-radius: 50%;
+        text-align: center;
+        line-height: 24px;
+        margin-right: 10px;
+        font-size: 12px;
+    }
+
+    .query-item.active .query-number {
+        background: white;
+        color: #dc3545;
+    }
+
+    /* 右侧结果区 */
+    .query-results {
+        flex: 1;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        padding: 20px;
+        height: calc(100vh - 150px);
+        overflow-y: auto;
+    }
+
+    .results-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .results-title {
+        font-size: 18px;
+        font-weight: bold;
+        color: #333;
+    }
+
+    /* 表格样式 - 模仿SSMS */
+    .admin-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-family: 'Consolas', monospace;
+        font-size: 13px;
+        margin-bottom: 20px;
+    }
+
+        .admin-table th {
+            background: #f2f2f2;
+            padding: 8px 12px;
+            text-align: left;
+            border: 1px solid #ddd;
+            font-weight: 600;
+            color: #333;
+            white-space: nowrap;
+        }
+
+        .admin-table td {
+            padding: 6px 12px;
+            border: 1px solid #ddd;
+            vertical-align: top;
+            word-break: break-all;
+        }
+
+        .admin-table tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+
+        .admin-table tr:hover {
+            background: #e3f2fd;
+        }
+
+    /* 查询结果容器 */
+    .query-result {
+        margin-bottom: 30px;
+        border: 1px solid #dee2e6;
+        border-radius: 6px;
+        padding: 15px;
+        background: #f8f9fa;
+    }
+
+        .query-result h4 {
+            color: #dc3545;
+            margin-bottom: 10px;
+            font-size: 16px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #ddd;
+        }
+
+    .row-count {
+        background: #dc3545;
+        color: white;
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-size: 12px;
+        display: inline-block;
+        margin-bottom: 10px;
+    }
+
+    /* 状态信息 */
+    .status-info {
+        background: #d1ecf1;
+        color: #0c5460;
+        padding: 15px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+        border: 1px solid #bee5eb;
+    }
+
+    .status-success {
+        background: #d4edda;
+        color: #155724;
+        border-color: #c3e6cb;
+    }
+
+    .status-error {
+        background: #f8d7da;
+        color: #721c24;
+        border-color: #f5c6cb;
+    }
+
+    /* 按钮样式 */
+    .btn-execute {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 8px 20px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: background 0.3s;
+    }
+
+        .btn-execute:hover {
+            background: #218838;
+        }
+
+    .btn-clear {
+        background: #6c757d;
+        color: white;
+        border: none;
+        padding: 8px 20px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: background 0.3s;
+    }
+
+        .btn-clear:hover {
+            background: #5a6268;
+        }
+
+    .btn-logout {
+        background: #dc3545;
+        color: white;
+        border: none;
+        padding: 8px 20px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: background 0.3s;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+        .btn-logout:hover {
+            background: #c82333;
+            color: white;
+            text-decoration: none;
+        }
+
+    /* SQL窗口 */
+    .sql-window {
+        background: #1e1e1e;
+        color: #d4d4d4;
+        border-radius: 6px;
+        padding: 15px;
+        margin-bottom: 20px;
+        font-family: 'Consolas', monospace;
+        font-size: 13px;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        border: 1px solid #333;
+    }
+
+    .sql-keyword {
+        color: #569cd6;
+    }
+
+    .sql-function {
+        color: #dcdcaa;
+    }
+
+    .sql-string {
+        color: #ce9178;
+    }
+
+    .sql-number {
+        color: #b5cea8;
+    }
+
+    .sql-comment {
+        color: #6a9955;
+    }
+
+    /* 无数据提示 */
+    .no-data {
+        text-align: center;
+        padding: 40px 20px;
+        color: #666;
+        font-size: 14px;
+    }
+
+    /* 加载动画 */
+    .loading {
+        text-align: center;
+        padding: 40px;
+        color: #666;
+    }
+
+    .spinner {
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid #dc3545;
+        border-radius: 50%;
+        width: 30px;
+        height: 30px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 15px;
+    }
+
+    @@keyframes spin {
+        0% {
+            transform: rotate(0deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* 响应式设计 */
+    @@media (max-width: 992px) {
+        .admin-container {
+            flex-direction: column;
+        }
+
+        .query-menu {
+            width: 100%;
+            height: auto;
+            max-height: 300px;
+        }
+
+        .query-results {
+            height: auto;
+            min-height: 500px;
+        }
+    }
+</style>
+
+<!-- 头部 -->
+<div class="admin-header">
+    <div class="admin-header-content">
+        <div>
+            <div class="admin-title">数据库管理系统</div>
+            <div class="admin-subtitle">管理员面板 - 执行SQL查询</div>
+        </div>
+        <div class="admin-controls">
+            <a href="@Url.Action("Logout")" class="btn-logout">
+                <i class="fas fa-sign-out-alt"></i> 退出管理
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- 主容器 -->
+<div class="admin-container">
+    <!-- 左侧菜单 -->
+    <div class="query-menu">
+        <div class="menu-title">查询题目列表</div>
+
+        <div class="query-item" data-query="1">
+            <span class="query-number">1</span>
+            求全体学生的学号、姓名和出生年份
+        </div>
+
+        <div class="query-item" data-query="2">
+            <span class="query-number">2</span>
+            求每个系的学生总人数并按降序排列
+        </div>
+
+        <div class="query-item" data-query="3">
+            <span class="query-number">3</span>
+            求选修了课程号为CS101或CS103的学生的学号、课程名和成绩
+        </div>
+
+        <div class="query-item" data-query="4">
+            <span class="query-number">4</span>
+            检索选修某课程的学生人数多于3人的教师姓名
+        </div>
+
+        <div class="query-item" data-query="5">
+            <span class="query-number">5</span>
+            查询所有未选课程的学生姓名和所在系
+        </div>
+
+        <div class="query-item" data-query="6">
+            <span class="query-number">6</span>
+            求每个同学的课程成绩的最高分
+        </div>
+
+        <div class="query-item" data-query="7">
+            <span class="query-number">7</span>
+            求所有讲授数据结构课程的教师姓名
+        </div>
+
+        <div class="query-item" data-query="8">
+            <span class="query-number">8</span>
+            查询所有选修了李正科老师的课程的学生信息
+        </div>
+
+        <div class="query-item" data-query="9">
+            <span class="query-number">9</span>
+            创建S1表并插入计算机系学生数据
+        </div>
+
+        <div class="query-item" data-query="10">
+            <span class="query-number">10</span>
+            创建视图并更新成绩
+        </div>
+
+        <div class="query-item" data-query="11">
+            <span class="query-number">11</span>
+            新增课程和教师
+        </div>
+
+        <div class="query-item" data-query="12">
+            <span class="query-number">12</span>
+            查找并删除名字中带'成'字的教师
+        </div>
+    </div>
+
+    <!-- 右侧结果区 -->
+    <div class="query-results">
+        <div class="results-header">
+            <div class="results-title">查询结果</div>
+            <div>
+                <button class="btn-execute" onclick="executeSelectedQuery()">
+                    <i class="fas fa-play"></i> 执行选中查询
+                </button>
+                <button class="btn-clear" onclick="clearResults()" style="margin-left: 10px;">
+                    <i class="fas fa-trash"></i> 清空结果
+                </button>
+            </div>
+        </div>
+
+        <div id="statusArea"></div>
+
+        <!-- SQL窗口 -->
+        <div id="sqlPreview" style="display: none;">
+            <div style="font-weight: bold; margin-bottom: 8px; color: #333;">SQL语句预览：</div>
+            <div id="sqlCode" class="sql-window"></div>
+        </div>
+
+        <!-- 结果区域 -->
+        <div id="resultsArea">
+            <div class="no-data">
+                <i class="fas fa-database" style="font-size: 48px; color: #ddd; margin-bottom: 15px;"></i>
+                <p>请从左侧选择要执行的查询题目</p>
+                <p style="font-size: 12px; color: #999; margin-top: 10px;">点击题目可查看SQL预览，点击"执行选中查询"按钮运行</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SQL语句模板 -->
+<script id="sqlTemplates" type="text/html">
+        <!-- 查询1 -->
+        <div id="sql1" style="display: none;">
+    SELECT SNO, SNAME, YEAR(GETDATE()) - SAGE AS 出生年份
+    FROM Student
+        </div>
+
+        <!-- 查询2 -->
+        <div id="sql2" style="display: none;">
+    SELECT SDEPT, COUNT(*) AS 学生人数
+    FROM Student
+    GROUP BY SDEPT
+    ORDER BY 学生人数 DESC
+        </div>
+
+        <!-- 查询3 -->
+        <div id="sql3" style="display: none;">
+    SELECT s.SNO, c.CNAME, sc.GRADE
+    FROM Score sc
+    INNER JOIN Student s ON sc.SNO = s.SNO
+    INNER JOIN Course c ON sc.CNO = c.CNO
+    WHERE sc.CNO IN ('CS101', 'CS103')
+        </div>
+
+        <!-- 查询4 -->
+        <div id="sql4" style="display: none;">
+    SELECT t.TNAME
+    FROM Teacher t
+    INNER JOIN Course c ON t.CNO = c.CNO
+    INNER JOIN Score sc ON c.CNO = sc.CNO
+    GROUP BY t.TNO, t.TNAME
+    HAVING COUNT(DISTINCT sc.SNO) > 3
+        </div>
+
+        <!-- 查询5 -->
+        <div id="sql5" style="display: none;">
+    SELECT SNAME, SDEPT
+    FROM Student
+    WHERE SNO NOT IN (SELECT DISTINCT SNO FROM Score WHERE GRADE > 0)
+        </div>
+
+        <!-- 查询6 -->
+        <div id="sql6" style="display: none;">
+                SELECT
+            s.SNAME as 学生姓名,
+            s1.CNO as 课程号,
+            s1.GRADE as 最高分
+        FROM Student s
+        INNER JOIN Score s1 ON s.SNO = s1.SNO
+        WHERE s1.GRADE = (
+            SELECT MAX(s2.GRADE)
+            FROM Score s2
+            WHERE s2.SNO = s.SNO
+            AND s2.GRADE > 0
+        )
+        AND s1.GRADE > 0
+        ORDER BY s.SNO
+        </div>
+
+        <!-- 查询7 -->
+        <div id="sql7" style="display: none;">
+    SELECT DISTINCT t.TNAME
+    FROM Teacher t
+    INNER JOIN Course c ON t.CNO = c.CNO
+    WHERE c.CNAME = '数据结构' OR c.CNO = 'CS132'
+        </div>
+
+        <!-- 查询8 -->
+        <div id="sql8" style="display: none;">
+    SELECT s.*
+    FROM Student s
+    INNER JOIN Score sc ON s.SNO = sc.SNO
+    INNER JOIN Course c ON sc.CNO = c.CNO
+    INNER JOIN Teacher t ON c.CNO = t.CNO
+    WHERE t.TNAME = '李正科'
+        </div>
+
+        <!-- 查询9 -->
+        <div id="sql9" style="display: none;">
+    -- 创建表S1
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='S1' AND xtype='U')
+    BEGIN
+        CREATE TABLE S1(
+            SNO CHAR(20) PRIMARY KEY,
+            SNAME NVARCHAR(20) NOT NULL,
+            SD NVARCHAR(50) NOT NULL,
+            SA INT NOT NULL
+        )
+    END;
+
+    -- 清空表
+    DELETE FROM S1;
+
+    -- 插入计算机系学生数据
+    INSERT INTO S1 (SNO, SNAME, SD, SA)
+    SELECT SNO, SNAME, SDEPT, SAGE
+    FROM Student
+    WHERE SDEPT = '计算机系'
+        </div>
+
+            <!-- 查询10的SQL预览 -->
+    <div id="sql10" style="display: none;">
+    -- 第一步：删除视图（如果存在）
+    IF EXISTS (SELECT * FROM sys.views WHERE name = 'STUDENT_CS')
+        DROP VIEW STUDENT_CS;
+
+    -- 第二步：创建视图
+    CREATE VIEW STUDENT_CS AS
+    SELECT * FROM Student WHERE SDEPT = '计算机系';
+
+    -- 第三步：更新成绩（不超过100分）
+    UPDATE Score
+    SET GRADE = CASE WHEN GRADE + 5 > 100 THEN 100 ELSE GRADE + 5 END
+    WHERE CNO = 'CS101'
+    AND SNO IN (SELECT SNO FROM STUDENT_CS)
+    </div>
+
+        <!-- 查询11 -->
+        <div id="sql11" style="display: none;">
+    -- 添加新课程
+    IF NOT EXISTS (SELECT * FROM Course WHERE CNO = 'CS135')
+    BEGIN
+        INSERT INTO Course (CNO, CNAME, CTIME, CCREDIT)
+        VALUES ('CS135', '微信小程序', 32, 2)
+    END;
+
+    -- 添加新教师
+    IF NOT EXISTS (SELECT * FROM Teacher WHERE TNO = 'T140')
+    BEGIN
+        INSERT INTO Teacher (TNO, TNAME, TSEX, TDEPT, CNO)
+        VALUES ('T140', '王成铜', '男', '计算机系', 'CS135')
+    END
+    ELSE
+    BEGIN
+        UPDATE Teacher SET CNO = 'CS135' WHERE TNO = 'T140'
+    END
+        </div>
+
+        <!-- 查询12 -->
+        <div id="sql12" style="display: none;">
+    -- 查找所有名字中带'成'字的教师
+    SELECT * FROM Teacher WHERE TNAME LIKE '%成%';
+
+    -- 删除这些教师
+    DELETE FROM Teacher WHERE TNAME LIKE '%成%'
+        </div>
+</script>
+
+@section Scripts {
+    <script>
+        // 当前选中的查询编号
+        var selectedQuery = 0;
+
+        // 初始化
+        $(document).ready(function() {
+            // 点击查询题目
+            $('.query-item').click(function() {
+                // 更新选中状态
+                $('.query-item').removeClass('active');
+                $(this).addClass('active');
+
+                // 获取查询编号
+                selectedQuery = $(this).data('query');
+
+                // 显示SQL预览
+                showSqlPreview(selectedQuery);
+            });
+
+            // 默认选中第一个
+            $('.query-item:first').click();
+        });
+
+        // 显示SQL预览
+        function showSqlPreview(queryNumber) {
+            var sqlHtml = $('#sql' + queryNumber).html();
+            if (sqlHtml) {
+                // 高亮SQL关键字
+                sqlHtml = highlightSql(sqlHtml);
+                $('#sqlCode').html(sqlHtml);
+                $('#sqlPreview').show();
+            } else {
+                $('#sqlPreview').hide();
+            }
+        }
+
+        // SQL语法高亮
+        function highlightSql(sql) {
+            var keywords = [
+                'SELECT', 'FROM', 'WHERE', 'INNER', 'JOIN', 'ON', 'GROUP', 'BY',
+                'ORDER', 'ASC', 'DESC', 'INSERT', 'INTO', 'VALUES', 'UPDATE', 'SET',
+                'DELETE', 'CREATE', 'TABLE', 'VIEW', 'DROP', 'IF', 'EXISTS', 'BEGIN',
+                'END', 'IN', 'LIKE', 'DISTINCT', 'COUNT', 'MAX', 'MIN', 'AVG', 'SUM',
+                'CASE', 'WHEN', 'THEN', 'ELSE', 'AND', 'OR', 'NOT', 'NULL', 'AS'
+            ];
+
+            var result = sql;
+
+            // 高亮关键字
+            keywords.forEach(function(keyword) {
+                var regex = new RegExp('\\b' + keyword + '\\b', 'gi');
+                result = result.replace(regex, '<span class="sql-keyword">' + keyword + '</span>');
+            });
+
+            // 高亮函数
+            var functions = ['YEAR', 'GETDATE', 'DISTINCT', 'COUNT', 'MAX'];
+            functions.forEach(function(func) {
+                var regex = new RegExp('\\b' + func + '\\b', 'gi');
+                result = result.replace(regex, '<span class="sql-function">' + func + '</span>');
+            });
+
+            // 高亮字符串
+            result = result.replace(/'([^']+)'/g, '<span class="sql-string">\'$1\'</span>');
+
+            // 高亮数字
+            result = result.replace(/\b(\d+)\b/g, '<span class="sql-number">$1</span>');
+
+            // 高亮注释
+            result = result.replace(/--([^\n]*)/g, '<span class="sql-comment">--$1</span>');
+
+            return result;
+        }
+
+        // 执行选中的查询
+        function executeSelectedQuery() {
+            if (!selectedQuery) {
+                alert('请先选择要执行的查询题目！');
+                return;
+            }
+
+            // 显示加载中
+            $('#resultsArea').html(`
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>正在执行查询 ${selectedQuery}，请稍候...</p>
+                </div>
+            `);
+
+            // 发送请求
+            $.ajax({
+                url: '@Url.Action("ExecuteQuery", "Admin")',
+                type: 'POST',
+                data: { queryNumber: selectedQuery },
+                success: function(response) {
+                    if (response.success) {
+                        // 显示成功状态
+                        $('#statusArea').html(`
+                            <div class="status-info status-success">
+                                <i class="fas fa-check-circle"></i> ${response.message}
+                            </div>
+                        `);
+
+                        // 显示结果表格
+                        $('#resultsArea').html(response.tableHtml);
+                    } else {
+                        // 显示错误状态
+                        $('#statusArea').html(`
+                            <div class="status-info status-error">
+                                <i class="fas fa-exclamation-circle"></i> ${response.message}
+                            </div>
+                        `);
+
+                        // 显示错误信息
+                        $('#resultsArea').html(`
+                            <div class="no-data">
+                                <i class="fas fa-exclamation-triangle" style="font-size: 48px; color: #dc3545; margin-bottom: 15px;"></i>
+                                <p>执行失败</p>
+                                <p style="color: #dc3545;">${response.message}</p>
+                            </div>
+                        `);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    $('#statusArea').html(`
+                        <div class="status-info status-error">
+                            <i class="fas fa-exclamation-circle"></i> 请求失败：${error}
+                        </div>
+                    `);
+
+                    $('#resultsArea').html(`
+                        <div class="no-data">
+                            <i class="fas fa-exclamation-triangle" style="font-size: 48px; color: #dc3545; margin-bottom: 15px;"></i>
+                            <p>请求失败</p>
+                            <p style="color: #dc3545;">${error}</p>
+                        </div>
+                    `);
+                }
+            });
+        }
+
+        // 清空结果
+        function clearResults() {
+            $('#statusArea').empty();
+            $('#resultsArea').html(`
+                <div class="no-data">
+                    <i class="fas fa-database" style="font-size: 48px; color: #ddd; margin-bottom: 15px;"></i>
+                    <p>请从左侧选择要执行的查询题目</p>
+                </div>
+            `);
+        }
+
+        // 自动关闭状态消息
+        setInterval(function() {
+            $('#statusArea').fadeOut('slow');
+        }, 5000);
+    </script>
+}

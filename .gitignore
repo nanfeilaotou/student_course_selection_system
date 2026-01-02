@@ -1,0 +1,13 @@
+# 忽略 NuGet 包
+[Pp]ackages/
+
+# 忽略 Visual Studio 的临时配置
+.vs/
+
+# 忽略编译生成的垃圾文件
+[Bb]in/
+[Oo]bj/
+
+# 忽略用户特定的配置
+*.user
+*.suo

@@ -1,0 +1,552 @@
+﻿@model CourseSelectionSystem.Web.ViewModels.TeacherDashboardViewModel
+@{
+    ViewData["Title"] = "教师主页";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    /* 页面头部样式 */
+    .page-header {
+        background: linear-gradient(135deg, #1E1E1E 0%, #2D2D30 100%);
+        color: white;
+        padding: 25px;
+        border-bottom: 3px solid #28a745;
+        margin-bottom: 20px;
+    }
+
+    .header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 15px;
+    }
+
+    .system-title {
+        font-size: 28px;
+        font-weight: bold;
+        color: white;
+    }
+
+    .user-display {
+        font-size: 18px;
+        font-weight: 500;
+        color: #EEE;
+    }
+
+    /* 教师信息卡片 */
+    .teacher-info-card {
+        background: white;
+        border-radius: 8px;
+        padding: 25px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin-bottom: 20px;
+    }
+
+    .teacher-info-row {
+        display: flex;
+        align-items: center;
+        margin-bottom: 12px;
+        font-size: 16px;
+    }
+
+    .teacher-label {
+        width: 100px;
+        font-weight: 600;
+        color: #333;
+    }
+
+    .teacher-value {
+        color: #666;
+    }
+
+    /* 课程信息卡片 */
+    .course-info-card {
+        background: white;
+        border-radius: 8px;
+        padding: 25px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin-bottom: 25px;
+        border-left: 5px solid #28a745;
+    }
+
+    .course-title {
+        font-size: 20px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 15px;
+    }
+
+    .course-details {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        font-size: 16px;
+        color: #666;
+    }
+
+    .course-detail-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    /* 成绩表格样式 */
+    .grades-table-container {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin-bottom: 30px;
+    }
+
+    .grades-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
+        .grades-table thead {
+            background: #E0E0E0;
+        }
+
+        .grades-table th {
+            padding: 16px 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            font-size: 16px;
+            border-bottom: 2px solid #AAA;
+        }
+
+        .grades-table td {
+            padding: 14px 12px;
+            border-bottom: 1px solid #EEE;
+            font-size: 16px;
+            vertical-align: middle;
+        }
+
+        .grades-table tr:hover {
+            background: #f8f9fa;
+        }
+
+    /* 成绩输入框 - 加大 */
+    .grade-input {
+        width: 120px;
+        padding: 10px 12px;
+        border: 2px solid #ddd;
+        border-radius: 6px;
+        text-align: center;
+        font-size: 16px;
+        font-weight: 500;
+    }
+
+        .grade-input:focus {
+            outline: none;
+            border-color: #28a745;
+            box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.2);
+        }
+
+        .grade-input.error {
+            border-color: #dc3545;
+        }
+
+    /* 按钮样式 - 加大 */
+    .btn-save {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 6px;
+        font-size: 16px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s;
+        margin-left: 12px;
+        min-width: 80px;
+    }
+
+        .btn-save:hover {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(40, 167, 69, 0.3);
+        }
+
+    /* 返回按钮 */
+    .back-btn {
+        background: #444;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 6px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        transition: background 0.3s;
+        font-size: 16px;
+    }
+
+        .back-btn:hover {
+            background: #555;
+            color: white;
+            text-decoration: none;
+        }
+
+    /* 消息提示 */
+    .alert {
+        padding: 15px 20px;
+        border-radius: 8px;
+        margin-bottom: 25px;
+        border: 1px solid transparent;
+        font-size: 16px;
+    }
+
+    .alert-success {
+        background: #d4edda;
+        color: #155724;
+        border-color: #c3e6cb;
+    }
+
+    .alert-danger {
+        background: #f8d7da;
+        color: #721c24;
+        border-color: #f5c6cb;
+    }
+
+    /* 无数据提示 */
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: #666;
+    }
+
+    .empty-icon {
+        font-size: 56px;
+        color: #ddd;
+        margin-bottom: 20px;
+    }
+
+    .empty-state h4 {
+        font-size: 20px;
+        margin-bottom: 10px;
+    }
+
+    /* 成绩颜色 */
+    .grade-excellent {
+        color: #28a745;
+        font-weight: bold;
+        font-size: 18px;
+    }
+
+    .grade-good {
+        color: #17a2b8;
+        font-weight: bold;
+        font-size: 18px;
+    }
+
+    .grade-medium {
+        color: #ffc107;
+        font-weight: bold;
+        font-size: 18px;
+    }
+
+    .grade-poor {
+        color: #dc3545;
+        font-weight: bold;
+        font-size: 18px;
+    }
+
+    /* 成绩输入区域 */
+    .grade-input-group {
+        display: flex;
+        align-items: center;
+    }
+
+    /* 响应式设计 */
+    @@media (max-width: 768px) {
+        .header-content {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .teacher-info-card {
+            padding: 20px;
+        }
+
+        .course-info-card {
+            padding: 20px;
+        }
+
+        .grades-table {
+            font-size: 14px;
+        }
+
+            .grades-table th {
+                padding: 12px 8px;
+                font-size: 14px;
+            }
+
+            .grades-table td {
+                padding: 10px 8px;
+                font-size: 14px;
+            }
+
+        .grade-input {
+            width: 90px;
+            padding: 8px 10px;
+            font-size: 14px;
+        }
+
+        .btn-save {
+            padding: 8px 16px;
+            font-size: 14px;
+            min-width: 70px;
+        }
+    }
+</style>
+
+<!-- 页面头部 -->
+<div class="page-header">
+    <div class="header-content">
+        <div>
+            <div class="system-title">教师成绩管理系统</div>
+            <div class="user-display">
+                <i class="fas fa-chalkboard-teacher"></i> 当前登录：@Model.Teacher.TNAME 老师
+            </div>
+        </div>
+        <a href="@Url.Action("Logout", "Account")" class="back-btn">
+            <i class="fas fa-sign-out-alt"></i> 退出登录
+        </a>
+    </div>
+</div>
+
+<!-- 消息提示 -->
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success">
+        <i class="fas fa-check-circle"></i> @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" style="float:right; background:none; border:none; color:#155724; cursor:pointer; font-size:18px;">×</button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger">
+        <i class="fas fa-exclamation-circle"></i> @TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" style="float:right; background:none; border:none; color:#721c24; cursor:pointer; font-size:18px;">×</button>
+    </div>
+}
+
+<!-- 教师信息 -->
+<div class="teacher-info-card">
+    <div class="teacher-info-row">
+        <div class="teacher-label">教师姓名</div>
+        <div class="teacher-value">@Model.Teacher.TNAME</div>
+    </div>
+    <div class="teacher-info-row">
+        <div class="teacher-label">教师编号</div>
+        <div class="teacher-value">@Model.Teacher.TNO</div>
+    </div>
+    <div class="teacher-info-row">
+        <div class="teacher-label">性别</div>
+        <div class="teacher-value">@Model.Teacher.TSEX</div>
+    </div>
+    <div class="teacher-info-row">
+        <div class="teacher-label">所在院系</div>
+        <div class="teacher-value">@Model.Teacher.TDEPT</div>
+    </div>
+</div>
+
+@if (Model.TeachingCourse != null)
+{
+    <!-- 课程信息 -->
+    <div class="course-info-card">
+        <div class="course-title">
+            <i class="fas fa-book"></i> 当前任教课程：@Model.TeachingCourse.CNAME (@Model.TeachingCourse.CNO)
+        </div>
+        <div class="course-details">
+            <div class="course-detail-item">
+                <i class="fas fa-graduation-cap"></i>
+                <span>学分：@Model.TeachingCourse.CCREDIT</span>
+            </div>
+            <div class="course-detail-item">
+                <i class="fas fa-clock"></i>
+                <span>学时：@Model.TeachingCourse.CTIME</span>
+            </div>
+            <div class="course-detail-item">
+                <i class="fas fa-users"></i>
+                <span>选课人数：@Model.StudentCount 人</span>
+            </div>
+            <div class="course-detail-item">
+                <i class="fas fa-chart-line"></i>
+                <span>当前平均分：@Model.AverageGrade</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 学生成绩表格 -->
+    <div class="grades-table-container">
+        @if (Model.StudentScores != null && Model.StudentScores.Count > 0)
+        {
+            <table class="grades-table">
+                <thead>
+                    <tr>
+                        <th style="width: 15%;">学号</th>
+                        <th style="width: 15%;">姓名</th>
+                        <th style="width: 10%;">性别</th>
+                        <th style="width: 20%;">院系</th>
+                        <th style="width: 15%;">当前成绩</th>
+                        <th style="width: 25%;">修改成绩</th>
+                    </tr>
+                </thead>
+                <tbody id="gradesTableBody">
+                    @foreach (var score in Model.StudentScores)
+                    {
+                        var gradeClass = GetGradeClass(score.GRADE);
+
+                        <tr data-student-id="@score.SNO" data-course-id="@score.CNO">
+                            <td style="font-weight: 600; font-family: 'Consolas', monospace;">
+                                @score.SNO
+                            </td>
+                            <td style="font-weight: 500;">@score.SNAME</td>
+                            <td>@score.SSEX</td>
+                            <td>@score.SDEPT</td>
+                            <td class="@gradeClass">
+                                @if (score.GRADE > 0)
+                                {
+                                    @score.GRADE
+                                }
+                                else
+                                {
+                                    <span style="color: #999; font-size: 16px;">未录入</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="grade-input-group">
+                                    <input type="number"
+                                           min="0"
+                                           max="120"
+                                           value="@(score.GRADE > 0 ? score.GRADE.ToString() : "")"
+                                           class="grade-input"
+                                           data-original="@score.GRADE"
+                                           placeholder="0-120"
+                                           onkeydown="if(event.key === 'Enter') saveGrade(this, '@score.SNO', '@score.CNO')">
+                                    <button type="button" class="btn-save" onclick="saveGrade(this, '@score.SNO', '@score.CNO')">
+                                        <i class="fas fa-save"></i> 保存
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-icon">
+                    <i class="fas fa-users"></i>
+                </div>
+                <h4>暂无学生选课</h4>
+                <p>当前还没有学生选择您的课程</p>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="empty-state">
+        <div class="empty-icon">
+            <i class="fas fa-book"></i>
+        </div>
+        <h4>暂无任教课程</h4>
+        <p>您当前没有分配教学课程</p>
+    </div>
+}
+
+@functions {
+    public string GetGradeClass(int grade)
+    {
+        if (grade >= 90) return "grade-excellent";
+        if (grade >= 80) return "grade-good";
+        if (grade >= 60) return "grade-medium";
+        if (grade > 0) return "grade-poor";
+        return "";
+    }
+}
+
+@section Scripts {
+    <script>
+        // 自动隐藏消息提示
+        setTimeout(function() {
+            $('.alert').fadeOut('slow');
+        }, 5000);
+
+        // 手动关闭消息提示
+        $(document).on('click', '.btn-close', function() {
+            $(this).closest('.alert').fadeOut('slow');
+        });
+
+        // 保存单个成绩
+        function saveGrade(button, studentId, courseId) {
+            var input = $(button).siblings('.grade-input');
+            var grade = input.val();
+
+            if (grade === '') {
+                alert('请输入成绩！');
+                input.focus();
+                return;
+            }
+
+            // 验证成绩范围 (0-120)
+            if (grade < 0 || grade > 120) {
+                alert('成绩必须在0-120之间！');
+                input.focus();
+                return;
+            }
+
+            if (!confirm(`确定要更新学生 ${studentId} 的成绩为 ${grade} 分吗？`)) {
+                return;
+            }
+
+            // 显示加载中
+            var originalText = $(button).html();
+            $(button).html('<i class="fas fa-spinner fa-spin"></i> 保存中...');
+            $(button).prop('disabled', true);
+
+            // 发送请求
+            $.ajax({
+                url: '@Url.Action("UpdateGrade", "Teacher")',
+                type: 'POST',
+                data: {
+                    studentId: studentId,
+                    courseId: courseId,
+                    grade: grade
+                },
+                success: function(response) {
+                    // 刷新页面
+                    location.reload();
+                },
+                error: function(xhr, status, error) {
+                    alert('保存失败：' + error);
+                    $(button).html(originalText);
+                    $(button).prop('disabled', false);
+                }
+            });
+        }
+
+        // 输入框回车保存
+        $(document).on('keydown', '.grade-input', function(e) {
+            if (e.key === 'Enter') {
+                var row = $(this).closest('tr');
+                var studentId = row.data('student-id');
+                var courseId = row.data('course-id');
+                var saveButton = $(this).siblings('.btn-save');
+                saveGrade(saveButton[0], studentId, courseId);
+            }
+        });
+    </script>
+}

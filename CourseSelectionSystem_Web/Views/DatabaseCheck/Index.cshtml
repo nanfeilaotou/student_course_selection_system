@@ -1,0 +1,63 @@
+﻿@* Views/DatabaseCheck/Index.cshtml *@
+@{
+    ViewData["Title"] = "数据库检查";
+}
+
+<div class="container mt-5">
+    <h2>数据库连接状态</h2>
+
+    <div class="card mt-3">
+        <div class="card-header">
+            <h5>数据库信息</h5>
+        </div>
+        <div class="card-body">
+            <p><strong>连接字符串：</strong></p>
+            <code>@ViewBag.ConnectionString</code>
+
+            @if (ViewBag.IsConnected != null && (bool)ViewBag.IsConnected)
+            {
+                <div class="alert alert-success mt-3">
+                    <h5><i class="fas fa-check-circle"></i> 数据库连接成功！</h5>
+                    <p><strong>服务器版本：</strong> @ViewBag.ServerVersion</p>
+                </div>
+
+                <div class="mt-3">
+                    <h5>数据表统计：</h5>
+                    @if (ViewBag.Tables != null)
+                    {
+                        var tables = ViewBag.Tables as Dictionary<string, int>;
+                        <table class="table table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>表名</th>
+                                    <th>记录数</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var table in tables)
+                                {
+                                    <tr>
+                                        <td>@table.Key</td>
+                                        <td>@table.Value</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-danger mt-3">
+                    <h5><i class="fas fa-times-circle"></i> 数据库连接失败</h5>
+                    <p><strong>错误信息：</strong> @ViewBag.ErrorMessage</p>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <a href="@Url.Action("Login", "Account")" class="btn btn-primary">返回登录</a>
+        <a href="@Url.Action("CreateTestData", "DatabaseCheck")" class="btn btn-success">创建测试数据</a>
+    </div>
+</div>
