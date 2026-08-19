@@ -17,6 +17,7 @@ namespace CourseSelectionSystem.Core.Interfaces
         Task<List<CourseScoreInfo>> GetStudentCourseScoresAsync(string sno);
         Task<List<Course>> GetAvailableCoursesAsync(string sno);
         Task<bool> CourseExistsAsync(string cno);
+        Task<bool> HasPassedPreCourseAsync(string studentId, string preCNO);
     }
 
     public class CourseScoreInfo

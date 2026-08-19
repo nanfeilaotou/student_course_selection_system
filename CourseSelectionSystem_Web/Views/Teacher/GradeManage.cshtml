@@ -1,0 +1,240 @@
+﻿@using System.Data
+@model DataTable
+@{
+    ViewData["Title"] = "成绩录入与分析";
+
+    // 核心分离算法：在前端将“进行时”和“完成时”的数据彻底拆开统计
+    int waitCount = 0;      // 正在排队 (Status = 0)
+    int activeWonCount = 0; // 修读中但未考试 (Status = 1, Grade = 0)
+    int gradedCount = 0;    // 已结课出分 (Status = 1, Grade > 0)
+    int lostCount = 0;      // 被淘汰 (Status = 2)
+
+    if (Model != null)
+    {
+        foreach (DataRow r in Model.Rows)
+        {
+            int s = Convert.ToInt32(r["SelectStatus"]);
+            int g = r["GRADE"] != DBNull.Value ? Convert.ToInt32(r["GRADE"]) : 0;
+
+            if (s == 0) waitCount++;
+            else if (s == 1 && g == 0) activeWonCount++;
+            else if (s == 1 && g > 0) gradedCount++;
+            else if (s == 2) lostCount++;
+        }
+    }
+
+    // 【终极权重排序】：正在排队(0)置顶 -> 修读未考(1)次之 -> 已结课出分(2)放下面 -> 被淘汰(3)垫底
+    var sortedRows = Model?.Rows.Cast<DataRow>().OrderBy(r =>
+    {
+        int s = Convert.ToInt32(r["SelectStatus"]);
+        int g = r["GRADE"] != DBNull.Value ? Convert.ToInt32(r["GRADE"]) : 0;
+
+        if (s == 0) return 0; // 置顶优先：正在排队
+        if (s == 1 && g == 0) return 1; // 优先级2：已中签但还没分数
+        if (s == 1 && g > 0) return 2; // 优先级3：往期已结课
+        return 3; // 垫底：淘汰的记录
+    }).ToList() ?? new List<DataRow>();
+}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<h6 class="fw-bold mb-3 text-dark"><i class="bi bi-funnel-fill text-danger"></i> 新学期排队与抽签监控台</h6>
+<div class="row g-3 mb-4 animate__animated animate__fadeIn">
+    <div class="col-md-3">
+        <div class="p-3 bg-white border rounded-3 shadow-sm d-flex justify-content-between align-items-center">
+            <div><small class="text-muted fw-bold d-block">正在排队抽签</small><span class="fs-4 fw-bold text-dark">@waitCount</span></div>
+            <i class="bi bi-hourglass-split text-warning" style="font-size: 2rem; opacity:0.5;"></i>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="p-3 bg-white border rounded-3 shadow-sm d-flex justify-content-between align-items-center">
+            <div><small class="text-muted fw-bold d-block">当前中签(修读中)</small><span class="fs-4 fw-bold text-primary">@activeWonCount</span></div>
+            <i class="bi bi-person-check-fill text-primary" style="font-size: 2rem; opacity:0.5;"></i>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="p-3 bg-white border rounded-3 shadow-sm d-flex justify-content-between align-items-center">
+            <div><small class="text-muted fw-bold d-block">被淘汰筛除</small><span class="fs-4 fw-bold text-danger">@lostCount</span></div>
+            <i class="bi bi-person-x-fill text-danger" style="font-size: 2rem; opacity:0.5;"></i>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="p-3 bg-white border rounded-3 shadow-sm d-flex justify-content-between align-items-center">
+            <div><small class="text-muted fw-bold d-block">历史已结课人数</small><span class="fs-4 fw-bold text-success">@gradedCount</span></div>
+            <i class="bi bi-award-fill text-success" style="font-size: 2rem; opacity:0.5;"></i>
+        </div>
+    </div>
+</div>
+
+<h6 class="fw-bold mb-3 text-dark"><i class="bi bi-bar-chart-line-fill text-success"></i> 课程历年结课质量分析</h6>
+<div class="row g-4 mb-4 animate__animated animate__fadeIn">
+    <div class="col-lg-8">
+        <div class="cg-card h-100 mb-0 shadow-sm">
+            <div style="height: 180px; position: relative;">
+                <canvas id="gradeDistributionChart"></canvas>
+            </div>
+            @if (gradedCount == 0)
+            {
+                <div class="text-center text-muted small mt-2"><i class="bi bi-info-circle"></i> 暂无已结课的学生数据，图表将在首次录入成绩后激活。</div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="cg-card h-100 mb-0 shadow-sm d-flex flex-column justify-content-center gap-3">
+            <div class="p-3 bg-light border rounded-3 text-center">
+                <small class="text-muted fw-bold d-block mb-1">已结课历史平均分</small>
+                <span class="fs-3 fw-bold text-dark font-monospace" id="avgScore">-- 分</span>
+            </div>
+            <div class="p-3 bg-light border rounded-3 text-center">
+                <small class="text-muted fw-bold d-block mb-1">已结课综合及格率</small>
+                <span class="fs-3 fw-bold text-success font-monospace" id="passRate">-- %</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="cg-card shadow-sm">
+    <h5 class="mb-4 d-flex align-items-center gap-2" style="font-weight: 700; color:#0f172a;">
+        <i class="bi bi-list-check text-primary"></i> 全景学生名单与给分控制台
+    </h5>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success py-2 small mb-3">@TempData["SuccessMessage"]</div>
+    }
+
+    @if (Model == null || Model.Rows.Count == 0)
+    {
+        <div class="text-center py-5">
+            <i class="bi bi-inbox text-muted" style="font-size: 3rem;"></i>
+            <h6 class="mt-3 fw-bold text-secondary">暂无任何学生相关记录</h6>
+        </div>
+    }
+    else
+    {
+        <div class="cg-table-container">
+            <table class="table table-bordered table-hover align-middle cg-table">
+                <thead>
+                    <tr>
+                        <th>统一学号</th>
+                        <th>姓名</th>
+                        <th>所属院系</th>
+                        <th class="text-center" style="width: 130px;">修读阶段状态</th>
+                        <th style="width: 180px;" class="text-center">考核操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in sortedRows)
+                    {
+                        int status = Convert.ToInt32(row["SelectStatus"]);
+                        int grade = row["GRADE"] != DBNull.Value ? Convert.ToInt32(row["GRADE"]) : 0;
+
+                        <tr class="@(status == 0 ? "table-warning" : (grade > 0 ? "table-light" : ""))">
+                            <td class="font-monospace fw-bold text-secondary">@row["SNO"]</td>
+                            <td class="fw-bold text-dark">@row["SNAME"]</td>
+                            <td class="small">@row["SDEPT"]</td>
+                            <td class="text-center">
+                                @if (status == 1)
+                                {
+                                    if (grade >= 60)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">已结课(及格)</span>
+                                    }
+                                    else if (grade > 0)
+                                    {
+
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">已结课(挂科)</span>
+                                    }
+                                    else
+                                    {
+
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">修读中(未考)</span>
+                                    }
+                                }
+                                else if (status == 0)
+                                {
+
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1"><i class="bi bi-arrow-up-circle-fill"></i> 正在排队置顶</span>
+                                }
+                                else
+                                {
+
+                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1"><i class="bi bi-x-circle"></i> 未中签淘汰</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (status == 1)
+                                {
+                                    <form action="@Url.Action("UpdateGrade", "Teacher")" method="post" class="d-flex gap-2 m-0 justify-content-center">
+                                        <input type="hidden" name="studentId" value="@row["SNO"]" />
+                                        <input type="hidden" name="courseId" value="@row["CNO"]" />
+                                        <input type="number" name="grade" value="@grade" class="form-control form-control-sm text-center fw-bold text-score-input @(grade >= 60 ? "text-success" : (grade > 0 ? "text-danger" : ""))" min="0" max="100" style="width: 70px;" />
+                                        <button type="submit" class="btn btn-sm btn-primary px-3 shadow-sm">保存</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">不可操作</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            // 前端实时计算已出分学生的均分与及格率
+            let passCount = 0, sumScore = 0, gradedCount = 0;
+            $('.text-score-input').each(function() {
+                let val = parseInt($(this).val()) || 0;
+                if (val > 0) {
+                    sumScore += val;
+                    gradedCount++;
+                    if (val >= 60) passCount++;
+                }
+            });
+
+            if (gradedCount > 0) {
+                $('#avgScore').text((sumScore / gradedCount).toFixed(1) + ' 分');
+                $('#passRate').text(((passCount / gradedCount) * 100).toFixed(1) + ' %');
+            }
+
+            // 仅在有结课数据时渲染图表，防止挤压变形
+            if (gradedCount > 0) {
+                $.ajax({
+                    url: '@Url.Action("GetGradeChartData", "Teacher")',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function (data) {
+                        const ctx = document.getElementById('gradeDistributionChart').getContext('2d');
+                        new Chart(ctx, {
+                            type: 'bar',
+                            data: {
+                                labels: data.labels,
+                                datasets: [{
+                                    data: data.values,
+                                    backgroundColor: ['#2563eb', '#10b981', '#f59e0b', '#ef4444'],
+                                    borderRadius: 4
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                devicePixelRatio: window.devicePixelRatio || 2,
+                                plugins: { legend: { display: false } },
+                                scales: {
+                                    y: { beginAtZero: true, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: '#f1f5f9' } },
+                                    x: { ticks: { color: '#475569', font: { weight: 'bold' } }, grid: { display: false } }
+                                }
+                            }
+                        });
+                    }
+                });
+            }
+        });
+    </script>
+}

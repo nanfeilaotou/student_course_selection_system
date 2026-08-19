@@ -1,0 +1,160 @@
+﻿@using System.Data
+@model DataTable
+@{
+    ViewData["Title"] = "课程大纲管理";
+    DataTable teachers = ViewBag.Teachers as DataTable;
+}
+<div class="cg-card">
+    <div class="d-flex justify-content-between align-items-center mb-4 gap-3">
+        <div><h5 class="fw-bold m-0"><i class="bi bi-book text-primary"></i> 课程大纲统一维护台</h5></div>
+        <form method="get" action="@Url.Action("CourseManage", "Admin")" class="d-flex flex-grow-1" style="max-width: 300px;">
+            <div class="input-group input-group-sm">
+                <input type="text" name="searchKey" class="form-control" placeholder="输入课程号或名称检索..." value="@ViewBag.SearchKey" />
+                <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+            </div>
+        </form>
+        <button class="btn btn-sm btn-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#addModal"><i class="bi bi-plus-lg"></i> 拟定新课程</button>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success py-2 small">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger py-2 small">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="cg-table-container">
+        <table class="table table-bordered table-hover align-middle cg-table">
+            <thead>
+                <tr><th>课程代码</th><th>课程名称</th><th>学时</th><th>学分</th><th>先修要求</th><th>当前任课教师</th><th class="text-center" style="width:160px;">操作</th></tr>
+            </thead>
+            <tbody>
+                @foreach (DataRow row in Model.Rows)
+                {
+                    string cno = row["CNO"].ToString().Trim();
+                    <tr>
+                        <td class="font-monospace fw-bold text-secondary">@cno</td>
+                        <td class="fw-bold text-dark">@row["CNAME"]</td>
+                        <td>@row["CTIME"]</td>
+                        <td><span class="badge bg-light text-dark border">@row["CCREDIT"] 学分</span></td>
+                        <td class="font-monospace text-primary">@(string.IsNullOrEmpty(row["PreCNO"].ToString()) ? "无" : row["PreCNO"])</td>
+                        <td><span class="text-success fw-bold">@(string.IsNullOrEmpty(row["TNAME"].ToString()) ? "暂无授课教师(不上架)" : row["TNAME"])</span></td>
+                        <td class="text-center">
+                            <div class="d-flex gap-2 justify-content-center">
+                                <button class="btn btn-sm btn-outline-primary py-1" data-bs-toggle="modal" data-bs-target="#editModal"
+                                        data-bs-cno="@cno" data-bs-cname="@row["CNAME"]" data-bs-ctime="@row["CTIME"]"
+                                        data-bs-ccredit="@row["CCREDIT"]" data-bs-precno="@row["PreCNO"]" data-bs-desc="@row["Description"]" data-bs-tno="@row["TNO"]">
+                                    <i class="bi bi-pencil"></i> 修改
+                                </button>
+                                <form action="@Url.Action("DeleteCourse", "Admin")" method="post" onsubmit="return confirm('确认下线该课程吗？');" class="m-0">
+                                    <input type="hidden" name="cno" value="@cno" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-1"><i class="bi bi-trash3"></i> 废止</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 12px;">
+            <div class="modal-header"><h6 class="modal-title fw-bold">拟定新课程大纲</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="@Url.Action("AddCourse", "Admin")" method="post">
+                <div class="modal-body row g-3">
+                    <div class="col-12"><label class="form-label small fw-bold">课程代码</label><input type="text" name="cno" class="form-control form-control-sm font-monospace" required /></div>
+                    <div class="col-12"><label class="form-label small fw-bold">课程名称</label><input type="text" name="cname" class="form-control form-control-sm" required /></div>
+                    <div class="col-6"><label class="form-label small fw-bold">总学时</label><input type="number" name="ctime" class="form-control form-control-sm text-center" value="48" required /></div>
+                    <div class="col-6"><label class="form-label small fw-bold">学分</label><input type="number" step="0.5" name="ccredit" class="form-control form-control-sm text-center fw-bold text-primary" value="3.0" required /></div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">指派任课教师（自动过滤已有课教师）</label>
+                        <select name="tno" class="form-select form-select-sm">
+                            <option value="">-- 暂不指派任课教师 --</option>
+                            @foreach (DataRow t in teachers.Rows)
+                            {
+                                // 新增时，只允许选择尚未被安排课程的“闲置”老师
+                                if (string.IsNullOrEmpty(t["CNO"].ToString().Trim()))
+                                {
+                                    <option value="@t["TNO"]">@t["TNAME"] 老师 (@t["TDEPT"])</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12"><label class="form-label small fw-bold">先修课代码(选填)</label><input type="text" name="preCno" class="form-control form-control-sm font-monospace" /></div>
+                    <div class="col-12"><label class="form-label small fw-bold">课程简介描述</label><textarea name="description" class="form-control form-control-sm" rows="2"></textarea></div>
+                </div>
+                <div class="modal-footer py-2"><button type="submit" class="btn btn-sm btn-primary">挂载入全校选课网</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 12px;">
+            <div class="modal-header"><h6 class="modal-title fw-bold"><i class="bi bi-pencil-square"></i> 修改现有课程方案</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="@Url.Action("UpdateCourse", "Admin")" method="post">
+                <div class="modal-body row g-3">
+                    <div class="col-12"><label class="form-label small fw-bold text-secondary">课程代码 (不可变更)</label><input type="text" name="cno" id="edit_cno" class="form-control form-control-sm font-monospace bg-light" readonly /></div>
+                    <div class="col-12"><label class="form-label small fw-bold">课程名称</label><input type="text" name="cname" id="edit_cname" class="form-control form-control-sm" required /></div>
+                    <div class="col-6"><label class="form-label small fw-bold">总学时</label><input type="number" name="ctime" id="edit_ctime" class="form-control form-control-sm text-center" required /></div>
+                    <div class="col-6"><label class="form-label small fw-bold">学分</label><input type="number" step="0.5" name="ccredit" id="edit_ccredit" class="form-control form-control-sm text-center fw-bold text-primary" required /></div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold text-danger">变更任课教师 (受一师一课规则约束)</label>
+                        <select name="tno" id="edit_tno" class="form-select form-select-sm">
+                            <option value="">-- 解绑当前教师 / 暂不指派 --</option>
+                            @foreach (DataRow t in teachers.Rows)
+                            {
+                                string tCno = t["CNO"].ToString().Trim();
+                                <option value="@t["TNO"]" data-cno="@tCno">
+                                    @t["TNAME"] 老师 (@t["TDEPT"]) @(string.IsNullOrEmpty(tCno) ? "" : $" [执教中:{tCno}]")
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12"><label class="form-label small fw-bold">先修课代码</label><input type="text" name="preCno" id="edit_precno" class="form-control form-control-sm font-monospace" /></div>
+                    <div class="col-12"><label class="form-label small fw-bold">课程简介描述</label><textarea name="description" id="edit_desc" class="form-control form-control-sm" rows="3"></textarea></div>
+                </div>
+                <div class="modal-footer py-2"><button type="submit" class="btn btn-sm btn-success">核准并提交变更</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var editModal = document.getElementById('editModal');
+        if (editModal) {
+            editModal.addEventListener('show.bs.modal', function (event) {
+                var button = event.relatedTarget;
+                var courseCno = button.getAttribute('data-bs-cno');
+
+                document.getElementById('edit_cno').value = courseCno;
+                document.getElementById('edit_cname').value = button.getAttribute('data-bs-cname');
+                document.getElementById('edit_ctime').value = button.getAttribute('data-bs-ctime');
+                document.getElementById('edit_ccredit').value = button.getAttribute('data-bs-ccredit');
+                document.getElementById('edit_precno').value = button.getAttribute('data-bs-precno');
+                document.getElementById('edit_desc').value = button.getAttribute('data-bs-desc');
+
+                // 核心：动态禁用已经被安排了“其他课程”的老师
+                var selectTno = document.getElementById('edit_tno');
+                for(var i=0; i<selectTno.options.length; i++) {
+                    var opt = selectTno.options[i];
+                    var optCno = opt.getAttribute('data-cno');
+                    // 如果该老师有课，并且不是当前这门课，就禁用他
+                    if (optCno && optCno !== courseCno) {
+                        opt.disabled = true;
+                    } else {
+                        opt.disabled = false;
+                    }
+                }
+                selectTno.value = button.getAttribute('data-bs-tno');
+            });
+        }
+    </script>
+}

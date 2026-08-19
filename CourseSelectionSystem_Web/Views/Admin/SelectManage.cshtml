@@ -1,0 +1,137 @@
+﻿@using System.Data
+@using Microsoft.AspNetCore.Http
+@model DataTable
+@{
+    ViewData["Title"] = "集中选课与成绩大表";
+    string role = Context.Session.GetString("AdminRole");
+}
+
+@if (role == "CollegeAdmin")
+{
+    <div class="cg-card bg-primary-subtle border-primary mb-4" style="border: 1px solid;">
+        <h5 class="fw-bold text-primary mb-3"><i class="bi bi-dice-5-fill"></i> 本院选课盲抽算法引擎</h5>
+        <form action="@Url.Action("ExecuteLottery", "Admin")" method="post" class="row g-2 align-items-end" onsubmit="return confirm('警告：抽签分配将覆写学生状态，不可逆转！是否继续？');">
+            <div class="col-md-3">
+                <label class="small fw-bold text-dark mb-1">执行目标课程 (CNO)</label>
+                <input type="text" name="cno" class="form-control form-control-sm border-primary" required placeholder="如：CS101" />
+            </div>
+            <div class="col-md-3">
+                <label class="small fw-bold text-dark mb-1">挂载任课教师 (TNO)</label>
+                <input type="text" name="tno" class="form-control form-control-sm border-primary" required placeholder="如：T137" />
+            </div>
+            <div class="col-md-3">
+                <label class="small fw-bold text-dark mb-1">核定中签上限容量</label>
+                <input type="number" name="capacity" class="form-control form-control-sm border-primary" value="30" min="1" required />
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold py-2"><i class="bi bi-lightning-charge-fill"></i> 执行一键分配</button>
+            </div>
+        </form>
+    </div>
+}
+else
+{
+    <div class="alert alert-secondary border-secondary mb-4 shadow-sm">
+        <i class="bi bi-shield-lock-fill text-danger"></i> <strong>全局安全锁定：</strong> 作为系统最高管理员，您可以透视全校数据，但<strong>执行抽签分配</strong>权限已下放至各学院教务处。
+    </div>
+}
+
+<div class="cg-card">
+    <div class="d-flex justify-content-between align-items-center mb-4 gap-3">
+        <h5 class="fw-bold m-0"><i class="bi bi-database text-dark"></i> 选课大表与成绩控制台</h5>
+        <form method="get" action="@Url.Action("SelectManage", "Admin")" class="d-flex flex-grow-1" style="max-width: 350px;">
+            <div class="input-group input-group-sm">
+                <input type="text" name="searchKey" class="form-control" placeholder="搜学号 / 姓名 / 课程名..." value="@ViewBag.SearchKey" />
+                <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i> 检索底层数据</button>
+            </div>
+        </form>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success py-2 small">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger py-2 small">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="cg-table-container">
+        <table class="table table-bordered table-hover align-middle cg-table">
+            <thead>
+                <tr>
+                    <th>选课人</th>
+                    <th>目标课程</th>
+                    <th>挂载教师</th>
+                    <th class="text-center">修读状态</th>
+                    <th style="width: 160px;" class="text-center">考核成绩修正</th>
+                    <th class="text-center">强行抹除</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (DataRow row in Model.Rows)
+                {
+                    int status = Convert.ToInt32(row["SelectStatus"]);
+                    // 兼容 Grade 空值容错处理
+                    int grade = row["GRADE"] != DBNull.Value ? Convert.ToInt32(row["GRADE"]) : 0;
+
+                    <tr>
+                        <td><div class="font-monospace fw-bold">@row["SNO"]</div><div class="small text-muted">@row["SNAME"]</div></td>
+                        <td><div class="font-monospace text-primary">@row["CNO"]</div><div class="fw-bold text-dark">@row["CNAME"]</div></td>
+                        <td><div class="font-monospace text-secondary">@row["TNO"]</div><div class="small text-muted">@row["TNAME"] 老师</div></td>
+                        <td class="text-center">
+                            @if (grade >= 60)
+                            {
+                                <span class="badge bg-success"><i class="bi bi-check-all"></i> 已结课(及格)</span>
+                            }
+                            else if (grade > 0 && grade < 60)
+                            {
+
+                                <span class="badge bg-danger"><i class="bi bi-x-circle"></i> 不及格(重修)</span>
+                            }
+                            else if (status == 1)
+                            {
+
+                                <span class="badge bg-primary"><i class="bi bi-book"></i> 修读中</span>
+                            }
+                            else if (status == 0)
+                            {
+
+                                <span class="badge bg-warning text-dark"><i class="bi bi-hourglass"></i> 排队待抽</span>
+                            }
+                            else
+                            {
+
+                                <span class="badge bg-secondary"><i class="bi bi-slash-circle"></i> 未中签被刷</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            @if (status == 1 || grade > 0)
+                            {
+                                <form action="@Url.Action("UpdateGrade", "Admin")" method="post" class="d-flex gap-1 m-0 justify-content-center">
+                                    <input type="hidden" name="sno" value="@row["SNO"]" />
+                                    <input type="hidden" name="cno" value="@row["CNO"]" />
+                                    <input type="hidden" name="tno" value="@row["TNO"]" />
+                                    <input type="number" name="grade" value="@grade" class="form-control form-control-sm text-center fw-bold @(grade >= 60 ? "text-success" : (grade > 0 ? "text-danger" : ""))" style="width:65px; padding:2px;" min="0" max="100" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary" style="padding: 2px 8px;">校对</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">无权给分</span>
+                            }
+                        </td>
+                        <td class="text-center">
+                            <form action="@Url.Action("DeleteScore", "Admin")" method="post" class="m-0" onsubmit="return confirm('确认强制清退该生的选课档案？此操作不可逆！');">
+                                <input type="hidden" name="sno" value="@row["SNO"]" />
+                                <input type="hidden" name="cno" value="@row["CNO"]" />
+                                <input type="hidden" name="tno" value="@row["TNO"]" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-1"><i class="bi bi-x-lg"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

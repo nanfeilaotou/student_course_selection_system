@@ -1,0 +1,97 @@
+﻿@using System.Data
+@model DataTable
+@{
+    ViewData["Title"] = "课程简介与课件";
+}
+
+<div class="row g-4 animate__animated animate__fadeIn">
+
+    <div class="col-lg-6">
+        <div class="cg-card h-100">
+            <h5 class="mb-4 d-flex align-items-center gap-2" style="font-weight: 700; color:#0f172a;">
+                <i class="bi bi-file-earmark-arrow-up-fill text-primary"></i> 教学电子讲义与课件分发
+            </h5>
+
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success py-2 small mb-3">@TempData["SuccessMessage"]</div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="alert alert-danger py-2 small mb-3">@TempData["ErrorMessage"]</div>
+            }
+
+            @if (Model == null || Model.Rows.Count == 0)
+            {
+                <div class="text-center py-5">
+                    <i class="bi bi-exclamation-octagon text-muted" style="font-size: 3rem;"></i>
+                    <h6 class="mt-3 fw-bold text-secondary">教务系统未检测到您的任教科目</h6>
+                </div>
+            }
+            else
+            {
+                var row = Model.Rows[0];
+                string currentFile = row["FilePath"]?.ToString();
+
+                <div class="p-3 bg-light border rounded-3 mb-4">
+                    <div class="small text-secondary mb-1">当前主讲科目：</div>
+                    <div class="fw-bold text-dark fs-5 mb-2">@row["CNAME"] <span class="font-monospace text-secondary" style="font-size:0.9rem;">(@row["CNO"].ToString().Trim())</span></div>
+                    <div class="small text-muted">
+                        <i class="bi bi-paperclip"></i> 已发布资源：
+                        @if (!string.IsNullOrEmpty(currentFile))
+                        {
+                            <span class="text-success fw-bold font-monospace">@currentFile</span>
+                        }
+                        else
+                        {
+                            <span class="text-danger">暂无电子资源，请尽快上传</span>
+                        }
+                    </div>
+                </div>
+
+                <form action="@Url.Action("UploadCourseFile", "Teacher")" method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="courseId" value="@row["CNO"].ToString().Trim()" />
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-secondary">选择课件文件 (.zip/.pdf/.docx)</label>
+                        <input type="file" name="courseFile" class="form-control form-control-sm" required />
+                        <div class="form-text small text-muted">若资料较多，请打包为单个压缩包进行统一覆盖上传。</div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary px-4 fw-bold">确认发布并覆盖旧资源</button>
+                </form>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="cg-card h-100">
+            <h5 class="mb-4 d-flex align-items-center gap-2" style="font-weight: 700; color:#0f172a;">
+                <i class="bi bi-pencil-square text-success"></i> 拟定大纲与先修科目维护
+            </h5>
+
+            @if (Model != null && Model.Rows.Count > 0)
+            {
+                var row = Model.Rows[0];
+                string preCno = row["PreCNO"]?.ToString().Trim();
+                string desc = row["Description"]?.ToString();
+
+                <form action="@Url.Action("UpdateCourseInfo", "Teacher")" method="post" class="m-0">
+                    <input type="hidden" name="courseId" value="@row["CNO"].ToString().Trim()" />
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-secondary">指定先修课程代码 (PreCNO)</label>
+                        <input type="text" name="preCno" class="form-control form-control-sm font-monospace" value="@preCno" placeholder="如：CS118，若无请留空" autocomplete="off" />
+                        <div class="form-text small text-muted">重要：此代码将作为学生选课时强行拦截的先修检验锁。</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-secondary">主讲课程介绍与大纲摘要 (Description)</label>
+                        <textarea name="description" class="form-control form-control-sm" rows="6" required placeholder="请为学生拟定完善的科目简介（突破大白屏与问号悬浮预览）...">@desc</textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-sm btn-success px-4 fw-bold">核准并下发更新课程信息</button>
+                </form>
+            }
+        </div>
+    </div>
+
+</div>

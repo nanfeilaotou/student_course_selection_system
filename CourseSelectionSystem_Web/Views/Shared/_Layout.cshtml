@@ -1,200 +1,273 @@
-﻿<!DOCTYPE html>
-<link rel="stylesheet" href="~/css/site.css" />
+﻿@using Microsoft.AspNetCore.Http
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - 学生成绩管理系统</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <!-- 在 _Layout.cshtml 的 <head> 部分添加 -->
+    <title>@ViewData["Title"] - 教学教务综合管理平台</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
     <style>
-        .alert {
-            padding: 12px 20px;
+        :root {
+            --panel-blue: #1e3a8a;
+            --panel-light-bg: #f8fafc;
+            --border-color: #e2e8f0;
+            --text-dark: #334155;
+        }
+
+        body {
+            background-color: var(--panel-light-bg);
+            color: var(--text-dark);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+        }
+
+        .cg-navbar {
+            background-color: #ffffff !important;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+            padding: 0.6rem 1.5rem;
+            z-index: 1030;
+        }
+
+        .navbar-brand-custom {
+            font-weight: 700;
+            color: var(--panel-blue) !important;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.15rem;
+        }
+
+        .brand-badge {
+            font-size: 0.75rem;
+            background-color: #eff6ff;
+            color: #2563eb;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .user-profile-zone {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .system-time-clock {
+            font-size: 0.85rem;
+            color: #64748b;
+            background: #f1f5f9;
+            padding: 6px 12px;
             border-radius: 6px;
-            margin-bottom: 20px;
-            border: 1px solid transparent;
+            border: 1px solid #e2e8f0;
+            font-weight: 500;
         }
 
-        .alert-success {
-            background: #d4edda;
-            color: #155724;
-            border-color: #c3e6cb;
+        .user-meta {
+            text-align: right;
+            line-height: 1.2;
         }
 
-        .alert-danger {
-            background: #f8d7da;
-            color: #721c24;
-            border-color: #f5c6cb;
+        .user-name {
+            font-weight: 600;
+            color: #0f172a;
+            font-size: 0.9rem;
         }
 
-        .alert i {
-            margin-right: 8px;
-        }
-    </style>
-    <style>
-        /* 统一页面标题样式 */
-        .page-header {
-            margin-bottom: 30px;
-            padding-bottom: 15px;
-            border-bottom: 3px solid #4a6fa5;
+        .user-role-tag {
+            font-size: 0.75rem;
+            color: #64748b;
         }
 
-        .page-title {
-            font-size: 28px;
-            font-weight: bold;
-            color: #333;
-            margin-bottom: 10px;
+        .btn-logout {
+            color: #64748b;
+            border: 1px solid var(--border-color);
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            background: #ffffff;
+            text-decoration: none;
+            transition: all 0.2s;
         }
 
-        .page-subtitle {
-            color: #666;
-            font-size: 16px;
+            .btn-logout:hover {
+                color: #ef4444;
+                background-color: #fef2f2;
+                border-color: #fecaca;
+            }
+
+        .layout-wrapper {
+            display: flex;
+            min-height: calc(100vh - 57px);
         }
 
-        /* 统一表格容器样式 */
-        .table-container {
-            background: white;
+        .cg-sidebar {
+            width: 240px;
+            background-color: #ffffff;
+            border-right: 1px solid var(--border-color);
+            padding: 25px 10px;
+        }
+
+        .sidebar-menu-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #94a3b8;
+            padding-left: 12px;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+
+        .sidebar-nav-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            color: #475569;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            text-decoration: none;
+            transition: all 0.15s;
+            margin-bottom: 4px;
+        }
+
+            .sidebar-nav-link:hover {
+                background-color: #f1f5f9;
+                color: #0f172a;
+            }
+
+            .sidebar-nav-link.active-link {
+                background-color: #eff6ff;
+                color: #1d4ed8;
+                font-weight: 600;
+            }
+
+        .main-content-canvas {
+            flex: 1;
+            padding: 30px;
+            background-color: var(--panel-light-bg);
+        }
+
+        /* 全局精细表单样式 */
+        .cg-card {
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+            padding: 25px;
+            margin-bottom: 25px;
+        }
+
+        .cg-table-container {
+            border: 1px solid #e2e8f0;
             border-radius: 8px;
             overflow: hidden;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
-            margin-top: 20px;
+            background: #ffffff;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.01);
         }
 
-        /* 统一表格样式 */
-        .data-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
+        .cg-table {
+            margin-bottom: 0 !important;
         }
 
-            .data-table thead {
-                background: linear-gradient(135deg, #4a6fa5 0%, #6a8cc5 100%);
-                color: white;
+            .cg-table th {
+                background-color: #f8fafc !important;
+                color: #475569 !important;
+                font-weight: 600 !important;
+                border-bottom: 1px solid #e2e8f0 !important;
+                padding: 14px 16px !important;
+                font-size: 0.95rem;
             }
 
-            .data-table th {
-                padding: 15px 12px;
-                text-align: left;
-                font-weight: 600;
-                font-size: 15px;
-                border-bottom: 2px solid #dee2e6;
+            .cg-table td {
+                padding: 14px 16px !important;
+                font-size: 0.95rem;
+                color: #334155;
+                border-bottom: 1px solid #f1f5f9;
             }
 
-            .data-table td {
-                padding: 12px;
-                border-bottom: 1px solid #eaeaea;
-                vertical-align: middle;
-            }
-
-            .data-table tbody tr:hover {
-                background-color: #f8f9fa;
-            }
-
-            .data-table tbody tr:last-child td {
+            .cg-table tr:last-child td {
                 border-bottom: none;
             }
-
-        /* 统一按钮样式 */
-        .btn-primary-action {
-            padding: 6px 15px;
-            background: linear-gradient(135deg, #4a6fa5 0%, #6a8cc5 100%);
-            color: white;
-            border: none;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: inline-block;
-        }
-
-            .btn-primary-action:hover {
-                background: linear-gradient(135deg, #3a5a8c 0%, #5a7cb5 100%);
-                transform: translateY(-1px);
-                box-shadow: 0 3px 8px rgba(74, 111, 165, 0.2);
-            }
-
-        .btn-danger-action {
-            padding: 6px 15px;
-            background: #ff6b6b;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: inline-block;
-        }
-
-            .btn-danger-action:hover {
-                background: #ff5252;
-                transform: translateY(-1px);
-                box-shadow: 0 3px 8px rgba(255, 107, 107, 0.2);
-            }
-
-        /* 统一状态徽章 */
-        .status-badge {
-            padding: 5px 12px;
-            border-radius: 12px;
-            font-size: 12px;
-            font-weight: 500;
-            display: inline-block;
-        }
-
-        .status-success {
-            background: #d4edda;
-            color: #155724;
-        }
-
-        .status-warning {
-            background: #fff3cd;
-            color: #856404;
-        }
-
-        .status-info {
-            background: #d1ecf1;
-            color: #0c5460;
-        }
     </style>
-    <style>
-        body {
-            background-color: #f8f9fa;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        .login-container {
-            max-width: 400px;
-            margin: 100px auto;
-            padding: 30px;
-            background: white;
-            border-radius: 10px;
-            box-shadow: 0 0 20px rgba(0,0,0,0.1);
-        }
-
-        .form-control:focus {
-            border-color: #4a6fa5;
-            box-shadow: 0 0 0 0.2rem rgba(74, 111, 165, 0.25);
-        }
-
-        .btn-primary {
-            background-color: #4a6fa5;
-            border-color: #4a6fa5;
-        }
-
-            .btn-primary:hover {
-                background-color: #3a5a8c;
-                border-color: #3a5a8c;
-            }
-    </style>
-    @RenderSection("Styles", required: false)
 </head>
 <body>
-    @RenderBody()
+    <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white cg-navbar m-0">
+        <div class="container-fluid d-flex justify-content-between align-items-center">
+            <a class="navbar-brand-custom text-decoration-none" href="#">
+                <i class="bi bi-grid-fill"></i><span>教学教务综合管理平台</span><span class="brand-badge">2026春季学期</span>
+            </a>
+            <div class="user-profile-zone">
+                <div class="system-time-clock d-none d-md-block font-monospace" id="systemClock">加载中...</div>
+                <div class="user-meta d-none d-sm-block">
+                    <span class="user-name">@Context.Session.GetString("UserName")</span><br />
+                    <span class="user-role-tag">@(Context.Session.GetString("UserRole") == "Student" ? "本科生" : "任课教师") · @Context.Session.GetString("Department")</span>
+                </div>
+                <a class="btn-logout" href="@Url.Action("Logout", "Account")"><i class="bi bi-box-arrow-right"></i> 退出</a>
+            </div>
+        </div>
+    </nav>
+    <div class="layout-wrapper">
+        <div class="cg-sidebar">
+            <div class="sidebar-menu-title">功能导航</div>
 
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+            @if (Context.Session.GetString("IsAdmin") == "true")
+            {
+                var adminRole = Context.Session.GetString("AdminRole");
+                <a href="@Url.Action("Index", "Admin")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active-link" : "")">
+                    <i class="bi bi-speedometer2"></i> 管理控制台
+                </a>
+                <a href="@Url.Action("StudentManage", "Admin")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "StudentManage" ? "active-link" : "")">
+                    <i class="bi bi-person-badge"></i> 学生学籍管理
+                </a>
+                <a href="@Url.Action("TeacherManage", "Admin")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "TeacherManage" ? "active-link" : "")">
+                    <i class="bi bi-person-workspace"></i> 教师编制管理
+                </a>
+                <a href="@Url.Action("CourseManage", "Admin")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "CourseManage" ? "active-link" : "")">
+                    <i class="bi bi-book"></i> 课程方案管理
+                </a>
+                <a href="@Url.Action("SelectManage", "Admin")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "SelectManage" ? "active-link" : "")">
+                    <i class="bi bi-dice-5"></i> 选课抽签与成绩
+                </a>
+            }
+            else if (Context.Session.GetString("UserRole") == "Student")
+            {
+                <a href="@Url.Action("Index", "Student")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active-link" : "")"><i class="bi bi-house-door"></i> 首页面板</a>
+                <a href="@Url.Action("CourseSelect", "Student")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "CourseSelect" ? "active-link" : "")"><i class="bi bi-layers"></i> 在线选课大厅</a>
+                <a href="@Url.Action("Scores", "Student")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Scores" ? "active-link" : "")"><i class="bi bi-file-earmark-check"></i> 成绩与课件下载</a>
+                <a href="@Url.Action("Messages", "Student")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Messages" ? "active-link" : "")"><i class="bi bi-chat-dots"></i> 师生交互信箱</a>
+            }
+            else if (Context.Session.GetString("UserRole") == "Teacher")
+            {
+                <a href="@Url.Action("Index", "Teacher")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Index" ? "active-link" : "")"><i class="bi bi-speedometer2"></i> 教师工作看板</a>
+                <a href="@Url.Action("GradeManage", "Teacher")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "GradeManage" ? "active-link" : "")"><i class="bi bi-award"></i> 抽签与成绩录入</a>
+                <a href="@Url.Action("CourseManage", "Teacher")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "CourseManage" ? "active-link" : "")"><i class="bi bi-file-earmark-arrow-up"></i> 课程简介与课件</a>
+                <a href="@Url.Action("Messages", "Teacher")" class="sidebar-nav-link @(ViewContext.RouteData.Values["action"]?.ToString() == "Messages" ? "active-link" : "")"><i class="bi bi-megaphone"></i> 通知通告中心</a>
+            }
+        </div>
+        <main role="main" class="main-content-canvas">@RenderBody()</main>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function updateClock() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const date = String(now.getDate()).padStart(2, '0');
+            const dayNames = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+            const day = dayNames[now.getDay()];
+            const hour = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            const sec = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('systemClock').innerText = `${year}年${month}月${date}日 ${day} ${hour}:${min}:${sec}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -2,8 +2,11 @@
 {
     public class Score
     {
-        public string SNO { get; set; } = string.Empty;  // 学号
-        public string CNO { get; set; } = string.Empty;  // 课程号
-        public int GRADE { get; set; }  // 成绩
+        public string SNO { get; set; }
+        public string CNO { get; set; }
+        public int GRADE { get; set; }
+
+        // --- 新增：抽签状态（0待抽签，1已中签，2未中签） ---
+        public int SelectStatus { get; set; }
     }
 }

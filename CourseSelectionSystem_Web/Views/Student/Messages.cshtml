@@ -1,0 +1,116 @@
+﻿@using System.Data
+@using Microsoft.AspNetCore.Http
+@model DataTable
+@{
+    ViewData["Title"] = "师生交互信箱";
+    string currentUserId = Context.Session.GetString("UserId").Trim();
+
+    // 统计收件箱中的未读消息数
+    int unreadCount = 0;
+    foreach (DataRow row in Model.Rows)
+    {
+        if (row["ReceiverID"].ToString().Trim() == currentUserId && !Convert.ToBoolean(row["IsRead"])) { unreadCount++; }
+    }
+}
+
+<div class="cg-card">
+    <h5 class="mb-4" style="font-weight: 700; color:#0f172a;"><i class="bi bi-envelope-paper-fill text-primary"></i> 站内通讯中心</h5>
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger py-2">@TempData["ErrorMessage"]</div>
+    }
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success py-2">@TempData["SuccessMessage"]</div>
+    }
+
+    <ul class="nav nav-tabs mb-4" id="mailTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#inbox" type="button">
+                收件箱 @if(unreadCount > 0) {
+                <span class="badge bg-danger rounded-pill ms-1">@unreadCount 未读</span>
+                                }
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#sent" type="button">发件箱</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold text-primary" data-bs-toggle="tab" data-bs-target="#compose" type="button"><i class="bi bi-pencil-square"></i> 撰写新信件</button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="inbox">
+            <div class="list-group list-group-flush">
+                @foreach (DataRow msg in Model.Rows)
+                {
+                    if (msg["ReceiverID"].ToString().Trim() == currentUserId)
+                    {
+                        bool isRead = Convert.ToBoolean(msg["IsRead"]);
+                        <div class="list-group-item list-group-item-action py-3 @(!isRead ? "bg-light" : "")">
+                            <div class="d-flex w-100 justify-content-between mb-1">
+                                <h6 class="mb-1 @(!isRead ? "fw-bold text-dark" : "text-secondary")">
+                                    @(!isRead ? Html.Raw("<span class='text-danger'>●</span> ") : "") 来自：@msg["SenderName"] 老师
+                                </h6>
+                                <small class="text-muted">@Convert.ToDateTime(msg["SendTime"]).ToString("yyyy-MM-dd HH:mm")</small>
+                            </div>
+                            <p class="mb-1 text-dark" style="font-size:0.95rem;">@msg["Content"]</p>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="sent">
+            <div class="list-group list-group-flush">
+                @foreach (DataRow msg in Model.Rows)
+                {
+                    if (msg["SenderID"].ToString().Trim() == currentUserId)
+                    {
+
+                        // 动态反查接收方（教师）的真实姓名
+                        string recId = msg["ReceiverID"].ToString().Trim();
+                        string recName = "未知教师";
+                        if (ViewBag.MyTeachers != null)
+                        {
+                            var tRows = ((DataTable)ViewBag.MyTeachers).Select($"TNO = '{recId}'");
+                            if (tRows.Length > 0) { recName = tRows[0]["TNAME"].ToString(); }
+                        }
+
+                        <div class="list-group-item py-3">
+                            <div class="d-flex w-100 justify-content-between mb-1">
+                                <h6 class="mb-1 text-secondary">
+                                    <i class="bi bi-cursor-fill me-1 text-primary"></i> 发往：@recName 老师 (@recId)
+                                </h6>
+                                <small class="text-muted">@Convert.ToDateTime(msg["SendTime"]).ToString("yyyy-MM-dd HH:mm")</small>
+                            </div>
+                            <p class="mb-1 text-dark" style="font-size:0.95rem;">@msg["Content"]</p>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="tab-pane fade p-3 border rounded bg-light" id="compose">
+            <form action="@Url.Action("SendMessageToTeacher", "Student")" method="post">
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-secondary">选择收件人 (仅限您的授课教师)</label>
+                    <select name="teacherId" class="form-select" required>
+                        <option value="">-- 请选择任课教师 --</option>
+                        @foreach (DataRow teacher in ViewBag.MyTeachers.Rows)
+                        {
+                            <option value="@teacher["TNO"]">@teacher["TNAME"] 老师 (@teacher["CNAME"])</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-secondary">信件内容</label>
+                    <textarea name="content" class="form-control" rows="5" placeholder="请清晰描述您的问题..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i> 发送信件</button>
+            </form>
+        </div>
+    </div>
+</div>

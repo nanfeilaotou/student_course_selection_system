@@ -3,7 +3,7 @@ using CourseSelectionSystem.Core.Data;
 using CourseSelectionSystem.Core.Interfaces;
 using CourseSelectionSystem.Core.Repositories;
 using CourseSelectionSystem.Core.Services;
-using NuGet.Protocol.Core.Types;
+using CourseSelectionSystem.Web.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,9 +20,12 @@ builder.Services.AddSession(options =>
     options.Cookie.IsEssential = true;
 });
 
+builder.Services.Configure<AdminCredentialsOptions>(
+    builder.Configuration.GetSection(AdminCredentialsOptions.SectionName));
+
 // 注册Database（单例）
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ??
-    "Server=(local);Database=DatabasePrinciplesXSCJ;Trusted_Connection=True;";
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("缺少 ConnectionStrings:DefaultConnection 配置。");
 builder.Services.AddSingleton<Database>(sp => new Database(connectionString));
 
 // 注册仓储和服务

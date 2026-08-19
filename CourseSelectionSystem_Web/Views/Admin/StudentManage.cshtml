@@ -1,0 +1,136 @@
+﻿@using System.Data
+@using Microsoft.AspNetCore.Http
+@model DataTable
+@{
+    ViewData["Title"] = "学生学籍维护";
+    string role = Context.Session.GetString("AdminRole");
+    string dept = Context.Session.GetString("Department");
+}
+<div class="cg-card">
+    <div class="d-flex justify-content-between align-items-center mb-4 gap-3">
+        <div><h5 class="fw-bold m-0"><i class="bi bi-person-badge text-primary"></i> 学生学籍档案管理</h5></div>
+        <form method="get" action="@Url.Action("StudentManage", "Admin")" class="d-flex flex-grow-1" style="max-width: 300px;">
+            <div class="input-group input-group-sm">
+                <input type="text" name="searchKey" class="form-control" placeholder="输入学号或姓名检索..." value="@ViewBag.SearchKey" />
+                <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+            </div>
+        </form>
+        <button class="btn btn-sm btn-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#addStudentModal"><i class="bi bi-plus-lg"></i> 新增学生</button>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success py-2 small">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger py-2 small">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="cg-table-container">
+        <table class="table table-bordered table-hover align-middle cg-table">
+            <thead>
+                <tr><th>学号</th><th>学生姓名</th><th>性别</th><th>年龄</th><th>所属院系</th><th class="text-center" style="width:160px;">操作</th></tr>
+            </thead>
+            <tbody>
+                @foreach (DataRow row in Model.Rows)
+                {
+                    string sno = row["SNO"].ToString().Trim();
+                    <tr>
+                        <td class="font-monospace fw-bold">@sno</td>
+                        <td class="fw-bold text-dark">@row["SNAME"]</td>
+                        <td>@row["SSEX"]</td>
+                        <td>@row["SAGE"] 岁</td>
+                        <td><span class="badge bg-light text-secondary border">@row["SDEPT"]</span></td>
+                        <td class="text-center">
+                            <div class="d-flex gap-2 justify-content-center">
+                                <button class="btn btn-sm btn-outline-primary py-1" data-bs-toggle="modal" data-bs-target="#editStudentModal"
+                                        data-bs-sno="@sno" data-bs-sname="@row["SNAME"]" data-bs-ssex="@row["SSEX"]" data-bs-sage="@row["SAGE"]" data-bs-sdept="@row["SDEPT"]">
+                                    <i class="bi bi-pencil"></i> 修改
+                                </button>
+                                <form action="@Url.Action("DeleteStudent", "Admin")" method="post" onsubmit="return confirm('确认注销学籍？');" class="m-0">
+                                    <input type="hidden" name="sno" value="@sno" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-1"><i class="bi bi-trash3"></i> 注销</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="addStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 12px;">
+            <div class="modal-header"><h6 class="modal-title fw-bold">新建学生档案</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="@Url.Action("AddStudent", "Admin")" method="post">
+                <div class="modal-body row g-3">
+                    <div class="col-12"><label class="form-label small fw-bold">学号</label><input type="text" name="sno" class="form-control form-control-sm" required /></div>
+                    <div class="col-12"><label class="form-label small fw-bold">姓名</label><input type="text" name="sname" class="form-control form-control-sm" required /></div>
+                    <div class="col-6"><label class="form-label small fw-bold">性别</label><select name="ssex" class="form-select form-select-sm"><option value="男">男</option><option value="女">女</option></select></div>
+                    <div class="col-6"><label class="form-label small fw-bold">年龄</label><input type="number" name="sage" class="form-control form-control-sm text-center" value="21" required /></div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">院系归属</label>
+                        @if (role == "CollegeAdmin")
+                        {
+                            <input type="text" name="sdept" class="form-control form-control-sm bg-light" value="@dept" readonly />
+                        }
+                        else
+                        {
+
+                            <input type="text" name="sdept" class="form-control form-control-sm" required />
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer py-2"><button type="submit" class="btn btn-sm btn-danger px-3">核准下发</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 12px;">
+            <div class="modal-header"><h6 class="modal-title fw-bold"><i class="bi bi-pencil-square"></i> 修改学生基本档案</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <form action="@Url.Action("UpdateStudent", "Admin")" method="post">
+                <div class="modal-body row g-3">
+                    <div class="col-12"><label class="form-label small fw-bold text-secondary">统一学号 (不可变更)</label><input type="text" name="sno" id="edit_sno" class="form-control form-control-sm font-monospace bg-light" readonly /></div>
+                    <div class="col-12"><label class="form-label small fw-bold">学生姓名</label><input type="text" name="sname" id="edit_sname" class="form-control form-control-sm" required /></div>
+                    <div class="col-6"><label class="form-label small fw-bold">学籍性别</label><select name="ssex" id="edit_ssex" class="form-select form-select-sm"><option value="男">男</option><option value="女">女</option></select></div>
+                    <div class="col-6"><label class="form-label small fw-bold">登记年龄</label><input type="number" name="sage" id="edit_sage" class="form-control form-control-sm text-center" required /></div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">所属院系</label>
+                        @if (role == "CollegeAdmin")
+                        {
+                            <input type="text" name="sdept" id="edit_sdept" class="form-control form-control-sm bg-light" readonly />
+                        }
+                        else
+                        {
+
+                            <input type="text" name="sdept" id="edit_sdept" class="form-control form-control-sm" required />
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer py-2"><button type="submit" class="btn btn-sm btn-success px-3">保存数据变更</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var editStudentModal = document.getElementById('editStudentModal');
+        if (editStudentModal) {
+            editStudentModal.addEventListener('show.bs.modal', function (event) {
+                var button = event.relatedTarget;
+                document.getElementById('edit_sno').value = button.getAttribute('data-bs-sno');
+                document.getElementById('edit_sname').value = button.getAttribute('data-bs-sname');
+                document.getElementById('edit_ssex').value = button.getAttribute('data-bs-ssex');
+                document.getElementById('edit_sage').value = button.getAttribute('data-bs-sage');
+                document.getElementById('edit_sdept').value = button.getAttribute('data-bs-sdept');
+            });
+        }
+    </script>
+}

@@ -1,298 +1,226 @@
 ﻿@{
-    ViewData["Title"] = "登录";
+    Layout = null;
 }
-
-<style>
-    body {
-        font-family: 'Microsoft YaHei', sans-serif;
-        background: #f0f2f5;
-        margin: 0;
-        padding: 0;
-    }
-
-    .login-wrapper {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        min-height: 100vh;
-        background: #2d2d30;
-    }
-
-    .login-card {
-        background: white;
-        border-radius: 12px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-        width: 100%;
-        max-width: 400px;
-        padding: 40px;
-        position: relative;
-    }
-
-    .login-header {
-        text-align: center;
-        margin-bottom: 40px;
-    }
-
-    .login-title {
-        color: #333;
-        font-size: 28px;
-        font-weight: bold;
-        margin-bottom: 8px;
-    }
-
-    .login-subtitle {
-        color: #666;
-        font-size: 14px;
-    }
-
-    /* 角色选择按钮样式 */
-    .role-selection {
-        display: flex;
-        gap: 15px;
-        margin-bottom: 30px;
-    }
-
-    .role-btn {
-        flex: 1;
-        padding: 20px 15px;
-        border: 2px solid #e0e0e0;
-        border-radius: 8px;
-        background: white;
-        color: #666;
-        font-size: 16px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.3s;
-        text-align: center;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-    }
-
-        .role-btn:hover {
-            border-color: #667eea;
-            color: #667eea;
-            background: #f8f9fe;
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>系统登录 - 教学教务综合管理平台</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: url('/images/school_bg.jpg') no-repeat center center fixed;
+            background-size: cover;
+            font-family: system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            position: relative;
         }
 
-        .role-btn.active {
-            border-color: #667eea;
-            background: #667eea;
-            color: white;
+            /* 1. 提升背景亮度：改为非常轻微的白光遮罩，让风景极其清晰明亮 */
+            body::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(255, 255, 255, 0.1);
+                z-index: 1;
+            }
+
+        .login-wrapper {
+            z-index: 2;
+            width: 100%;
+            max-width: 420px;
+            padding: 20px;
         }
 
-    .role-icon {
-        font-size: 28px;
-    }
-
-    /* 用户ID输入框 */
-    .user-id-group {
-        margin-bottom: 25px;
-    }
-
-    .form-label {
-        display: block;
-        margin-bottom: 8px;
-        color: #333;
-        font-weight: 500;
-        font-size: 15px;
-    }
-
-    .form-input {
-        width: 100%;
-        padding: 14px 16px;
-        border: 2px solid #e0e0e0;
-        border-radius: 8px;
-        font-size: 16px;
-        color: #333;
-        transition: border-color 0.3s;
-    }
-
-        .form-input:focus {
-            outline: none;
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        /* 2. 优化卡片透光率：增加底层白度到0.75，降低模糊度到15px，保持晶莹剔透又不过度透明 */
+        .login-card {
+            background: rgba(255, 255, 255, 0.75);
+            -webkit-backdrop-filter: blur(15px) saturate(120%);
+            backdrop-filter: blur(15px) saturate(120%);
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            padding: 45px 35px;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-right: 1px solid rgba(255, 255, 255, 0.4);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.4);
         }
 
-    /* 登录按钮 */
-    .login-btn {
-        width: 100%;
-        padding: 16px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border: none;
-        border-radius: 8px;
-        font-size: 16px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        gap: 10px;
-    }
-
-        .login-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        .brand-header {
+            text-align: center;
+            margin-bottom: 30px;
         }
 
-        .login-btn:active {
-            transform: translateY(0);
+            /* 3. 字体高亮：利用双重白光发光阴影（text-shadow），让主标题和副标题在任何背景下都极其锐利明亮 */
+            .brand-header i {
+                font-size: 2.8rem;
+                color: #1e3a8a;
+                margin-bottom: 8px;
+                display: inline-block;
+                /* filter: drop-shadow(0 2px 4px rgba(255,255,255,0.9)); */
+            }
+
+            .brand-header h4 {
+                font-weight: 800;
+                color: #0f172a;
+                margin: 0;
+                letter-spacing: 1px;
+                /* text-shadow: 0 0 15px rgba(255,255,255,1), 0 0 5px rgba(255,255,255,0.8); */
+            }
+
+            .brand-header p {
+                color: #1e3a8a;
+                font-size: 0.85rem;
+                margin-top: 5px;
+                font-weight: 700;
+                /* text-shadow: 0 0 10px rgba(255,255,255,0.9); */
+            }
+
+        .role-selector {
+            display: flex;
+            background: rgba(255, 255, 255, 0.5);
+            padding: 4px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255,255,255,0.6);
         }
 
-    /* 错误消息 */
-    .error-message {
-        margin-top: 20px;
-        padding: 12px 16px;
-        background: #fee;
-        border: 1px solid #f5c6cb;
-        border-radius: 6px;
-        color: #721c24;
-        font-size: 14px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-        .error-message i {
-            font-size: 16px;
+        .role-option {
+            flex: 1;
+            position: relative;
         }
 
-    /* 隐藏原来的表单元素 */
-    #selectedRole {
-        display: none;
-    }
-</style>
+            /* 4. 彻底消灭小圆点：保留点击穿透面积，但强制剥夺原生渲染 (appearance: none) */
+            .role-option input[type="radio"] {
+                position: absolute;
+                width: 100%;
+                height: 100%;
+                opacity: 0;
+                cursor: pointer;
+                z-index: 2;
+                margin: 0;
+                appearance: none;
+                -webkit-appearance: none;
+            }
 
-<div class="login-wrapper">
-    <div class="login-card">
-        <div class="login-header">
-            <h1 class="login-title">
-                <i class="fas fa-graduation-cap"></i> 学生成绩管理系统
-            </h1>
-            <p class="login-subtitle">请选择身份登录系统</p>
-        </div>
+        .role-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #475569;
+            transition: all 0.2s;
+        }
 
-        <form method="post" id="loginForm">
-            <!-- 隐藏的角色选择字段 -->
-            <input type="hidden" id="selectedRole" name="role" value="">
+        .role-option input[type="radio"]:checked + .role-label {
+            background: rgba(255, 255, 255, 0.95);
+            color: #1d4ed8;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
 
-            <!-- 角色选择按钮 -->
-            <div class="role-selection">
-                <button type="button" class="role-btn" data-role="Student">
-                    <i class="fas fa-user-graduate role-icon"></i>
-                    <span>我是学生</span>
-                </button>
-                <button type="button" class="role-btn" data-role="Teacher">
-                    <i class="fas fa-chalkboard-teacher role-icon"></i>
-                    <span>我是教师</span>
-                </button>
+        .input-group-custom {
+            position: relative;
+            margin-bottom: 25px;
+        }
+
+            .input-group-custom i {
+                position: absolute;
+                left: 16px;
+                top: 50%;
+                transform: translateY(-50%);
+                color: #475569;
+                font-size: 1.1rem;
+            }
+
+        .form-control-custom {
+            width: 100%;
+            padding: 13px 15px 13px 45px;
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            background: rgba(255,255,255,0.85);
+            font-weight: 500;
+            transition: all 0.2s;
+            color: #0f172a;
+        }
+
+            .form-control-custom:focus {
+                outline: none;
+                border-color: #1d4ed8;
+                background: #ffffff;
+                box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.15);
+            }
+
+        .btn-submit {
+            background-color: #1d4ed8;
+            color: #ffffff;
+            border: none;
+            padding: 13px;
+            border-radius: 8px;
+            font-weight: 600;
+            width: 100%;
+            font-size: 1.05rem;
+            transition: background 0.2s;
+            box-shadow: 0 4px 15px rgba(29, 78, 216, 0.3);
+        }
+
+            .btn-submit:hover {
+                background-color: #1e40af;
+            }
+    </style>
+</head>
+<body>
+    <div class="login-wrapper">
+        <div class="login-card">
+            <div class="brand-header">
+                <i class="bi bi-mortarboard-fill"></i>
+                <h4>教学综合管理平台</h4>
+                <p class="font-monospace text-uppercase">Campus Portal system</p>
             </div>
 
-            <!-- 用户ID输入 -->
-            <div class="user-id-group">
-                <label class="form-label">
-                    <i class="fas fa-id-card"></i> 请输入您的用户ID
-                </label>
-                <input type="text"
-                       class="form-input"
-                       id="userId"
-                       name="userId"
-                       placeholder="请输入学号或工号"
-                       required>
-            </div>
-
-            <!-- 登录按钮 -->
-            <button type="submit" class="login-btn">
-                <i class="fas fa-sign-in-alt"></i> 登录系统
-            </button>
-
-            <!-- 错误消息 -->
             @if (ViewBag.ErrorMessage != null)
             {
-                <div class="error-message">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    @ViewBag.ErrorMessage
-                </div>
+                <div class="alert alert-danger py-2 px-3 small text-center rounded-3"><i class="bi bi-exclamation-circle-fill"></i> @ViewBag.ErrorMessage</div>
             }
-        </form>
+
+            <form action="@Url.Action("Login", "Account")" method="post">
+                <div class="role-selector">
+                    <div class="role-option">
+                        <input type="radio" name="role" value="Student" checked />
+                        <div class="role-label"><i class="bi bi-person-badge"></i> 学生登录</div>
+                    </div>
+                    <div class="role-option">
+                        <input type="radio" name="role" value="Teacher" />
+                        <div class="role-label"><i class="bi bi-person-workspace"></i> 教师登录</div>
+                    </div>
+                </div>
+
+                <div class="input-group-custom">
+                    <input type="text" id="userId" name="userId" class="form-control-custom" placeholder="请输入教务学号 / 职工工号" required autocomplete="on" />
+                    <i class="bi bi-person-circle"></i>
+                </div>
+
+                <button type="submit" class="btn-submit">验证身份并登录</button>
+            </form>
+
+            <div class="text-center mt-4 border-top border-light pt-3">
+                <a href="@Url.Action("Login", "Admin")" class="text-danger fw-bold text-decoration-none small" style="text-shadow: 0 0 8px rgba(255,255,255,0.9);">
+                    <i class="bi bi-shield-lock-fill"></i> 系统与学院管理员登录入口
+                </a>
+            </div>
+        </div>
     </div>
-
-    <!-- 管理员入口 -->
-    <div style="position: fixed; bottom: 20px; right: 20px;">
-        <a href="@Url.Action("Login", "Admin")"
-           style="background: #dc3545;
-              color: white;
-              padding: 8px 15px;
-              border-radius: 20px;
-              text-decoration: none;
-              font-size: 12px;
-              box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);">
-            <i class="fas fa-user-shield"></i> 管理员入口
-        </a>
-    </div>
-</div>
-
-@section Scripts {
-    <script>
-        $(document).ready(function() {
-            // 角色选择功能
-            var selectedRole = '';
-
-            $('.role-btn').click(function() {
-                // 移除所有按钮的active类
-                $('.role-btn').removeClass('active');
-
-                // 为当前点击的按钮添加active类
-                $(this).addClass('active');
-
-                // 设置选中的角色
-                selectedRole = $(this).data('role');
-                $('#selectedRole').val(selectedRole);
-
-                // 根据角色更新提示文本
-                var placeholderText = selectedRole === 'Student'
-                    ? '请输入学号（如：23101020201）'
-                    : '请输入工号（如：T101）';
-
-                $('#userId').attr('placeholder', placeholderText);
-                $('#userId').focus();
-            });
-
-            // 表单提交验证
-            $('#loginForm').submit(function(e) {
-                var userId = $('#userId').val().trim();
-                selectedRole = $('#selectedRole').val();
-
-                if (!userId) {
-                    alert('请输入用户ID！');
-                    e.preventDefault();
-                    return false;
-                }
-
-                if (!selectedRole) {
-                    alert('请选择登录身份！');
-                    e.preventDefault();
-                    return false;
-                }
-
-                return true;
-            });
-
-            // 输入框获得焦点时清空提示
-            $('#userId').focus(function() {
-                if ($(this).val() === '' && selectedRole) {
-                    var placeholderText = selectedRole === 'Student'
-                        ? '请输入学号'
-                        : '请输入工号';
-                    $(this).attr('placeholder', placeholderText);
-                }
-            });
-
-            // 页面加载时自动选择第一个按钮（学生）
-            $('.role-btn[data-role="Student"]').click();
-        });
-    </script>
-}
+</body>
+</html>

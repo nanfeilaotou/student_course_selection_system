@@ -1,322 +1,284 @@
 ﻿using CourseSelectionSystem.Core.Interfaces;
 using CourseSelectionSystem.Core.Models;
 using CourseSelectionSystem.Web.ViewModels;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using System;
+using System.Data;
+using System.IO;
+using System.Threading.Tasks;
 
-public class StudentController : Controller
+namespace CourseSelectionSystem.Web.Controllers
 {
-    private readonly IStudentRepository _studentRepository;
-    private readonly ICourseRepository _courseRepository;
-    private readonly IScoreRepository _scoreRepository;
-
-    public StudentController(
-        IStudentRepository studentRepository,
-        ICourseRepository courseRepository,
-        IScoreRepository scoreRepository)
+    public class StudentController : Controller
     {
-        _studentRepository = studentRepository;
-        _courseRepository = courseRepository;
-        _scoreRepository = scoreRepository;
-    }
+        private readonly IStudentRepository _studentRepository;
+        private readonly CourseSelectionSystem.Core.Data.Database _database;
 
-    private async Task<Student> GetCurrentStudentAsync()
-    {
-        var userId = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(userId))
-            return null;
-
-        return await _studentRepository.GetStudentByIdAsync(userId);
-    }
-
-    public async Task<IActionResult> Index()
-    {
-        // 检查是否已登录
-        var userId = HttpContext.Session.GetString("UserId");
-        var userRole = HttpContext.Session.GetString("UserRole");
-
-        if (string.IsNullOrEmpty(userId) || userRole != "Student")
+        public StudentController(
+            IStudentRepository studentRepository,
+            CourseSelectionSystem.Core.Data.Database database)
         {
-            return RedirectToAction("Login", "Account");
+            _studentRepository = studentRepository;
+            _database = database;
         }
 
-        // 获取学生信息
-        var student = await _studentRepository.GetStudentByIdAsync(userId);
-        if (student == null)
+        // 1. 学生首页看板
+        public async Task<IActionResult> Index()
         {
-            return RedirectToAction("Logout", "Account");
-        }
+            var userId = HttpContext.Session.GetString("UserId");
+            var userRole = HttpContext.Session.GetString("UserRole");
 
-        // 获取统计信息
-        var scores = await _scoreRepository.GetScoresByStudentAsync(userId);
-        var allCourses = await _courseRepository.GetAllCoursesAsync();
-        var selectedCourses = scores?.ToList() ?? new List<Score>();
+            if (string.IsNullOrEmpty(userId) || userRole != "Student") return RedirectToAction("Login", "Account");
 
-        // 计算统计信息
-        var completedScores = selectedCourses.Where(s => s.GRADE > 0).ToList();
-        var inProgressScores = selectedCourses.Where(s => s.GRADE == 0).ToList();
+            var student = await _studentRepository.GetStudentByIdAsync(userId);
+            if (student == null) return RedirectToAction("Logout", "Account");
 
-        double totalCredits = 0;
-        if (completedScores.Count > 0)
-        {
-            foreach (var score in completedScores)
+            var viewModel = new ViewModels.DashboardViewModel
             {
-                var course = allCourses.FirstOrDefault(c => c.CNO == score.CNO);
-                if (course != null)
+                Student = student,
+                TotalCredits = 0,
+                SelectedCourseCount = 0,
+                AverageGrade = 0,
+                InProgressCourseCount = 0
+            };
+
+            var dt = await _database.ExecuteQueryAsync("SELECT GRADE, SelectStatus, CNO FROM Score WHERE RTRIM(SNO) = RTRIM(@SNO)", new SqlParameter("@SNO", userId));
+            double totalGradePoints = 0;
+            int gradedCount = 0;
+
+            foreach (DataRow row in dt.Rows)
+            {
+                int status = Convert.ToInt32(row["SelectStatus"]);
+                int grade = Convert.ToInt32(row["GRADE"]);
+                string cno = row["CNO"].ToString().Trim();
+
+                var courseDt = await _database.ExecuteQueryAsync("SELECT CCREDIT FROM Course WHERE RTRIM(CNO) = RTRIM(@CNO)", new SqlParameter("@CNO", cno));
+                double credit = courseDt.Rows.Count > 0 ? Convert.ToDouble(courseDt.Rows[0]["CCREDIT"]) : 0;
+
+                if (status == 1 || grade > 0)
                 {
-                    totalCredits += (double)course.CCREDIT;
+                    viewModel.SelectedCourseCount++;
+                    viewModel.TotalCredits += credit;
+                    if (grade > 0)
+                    {
+                        totalGradePoints += grade;
+                        gradedCount++;
+                    }
+                }
+                else if (status == 0)
+                {
+                    viewModel.InProgressCourseCount++;
                 }
             }
+            viewModel.AverageGrade = gradedCount > 0 ? Math.Round(totalGradePoints / gradedCount, 1) : 0;
+            return View(viewModel);
         }
 
-        var dashboard = new DashboardViewModel
-        {
-            Student = student,
-            SelectedCourseCount = selectedCourses.Count,
-            AverageGrade = completedScores.Count > 0 ? completedScores.Average(s => s.GRADE) : 0,
-            TotalCredits = totalCredits,
-            CompletionRate = selectedCourses.Count > 0 ? (double)completedScores.Count / selectedCourses.Count * 100 : 0,
-            AvailableCourseCount = allCourses.Count - selectedCourses.Count,
-            InProgressCourseCount = inProgressScores.Count
-        };
-
-        return View(dashboard);
-    }
-
-    // 选课页面 - 修改：添加学生信息到ViewBag
-    public async Task<IActionResult> CourseSelect()
-    {
-        var studentId = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
-
-        // 获取学生信息并设置到ViewBag
-        var student = await _studentRepository.GetStudentByIdAsync(studentId);
-        if (student == null)
-        {
-            return RedirectToAction("Logout", "Account");
-        }
-
-        ViewBag.Student = student;
-
-        // 获取所有课程信息
-        var courseInfos = await GetAvailableCoursesAsync(studentId);
-        return View(courseInfos);
-    }
-
-    // 成绩查询页面 - 修改：添加学生信息到ViewBag
-    public async Task<IActionResult> Scores()
-    {
-        var studentId = HttpContext.Session.GetString("UserId");
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
-
-        // 获取学生信息并设置到ViewBag
-        var student = await _studentRepository.GetStudentByIdAsync(studentId);
-        if (student == null)
-        {
-            return RedirectToAction("Logout", "Account");
-        }
-
-        ViewBag.Student = student;
-
-        // 获取学生所有成绩
-        var studentScores = await GetStudentScoresAsync(studentId);
-        return View(studentScores);
-    }
-
-    // 选课操作 - 修改：添加学生信息到ViewBag
-    [HttpPost]
-    public async Task<IActionResult> SelectCourse(string courseId)
-    {
-        var studentId = HttpContext.Session.GetString("UserId");
-        var student = await _studentRepository.GetStudentByIdAsync(studentId);
-        ViewBag.Student = student;
-
-        try
-        {
-            // 检查课程是否存在
-            var course = await _courseRepository.GetCourseByIdAsync(courseId);
-            if (course == null)
-            {
-                TempData["ErrorMessage"] = "课程不存在！";
-                return RedirectToAction("CourseSelect");
-            }
-
-            // 检查是否已选该课程
-            var existingScore = await _scoreRepository.GetScoreAsync(studentId, courseId);
-            if (existingScore != null)
-            {
-                TempData["ErrorMessage"] = "您已选择该课程！";
-                return RedirectToAction("CourseSelect");
-            }
-
-            // 添加选课记录
-            var result = await _scoreRepository.AddOrUpdateScoreAsync(new Score
-            {
-                SNO = studentId,
-                CNO = courseId,
-                GRADE = 0 // 刚选课程成绩为0
-            });
-
-            TempData["SuccessMessage"] = "选课成功！";
-        }
-        catch (Exception ex)
-        {
-            TempData["ErrorMessage"] = $"选课失败：{ex.Message}";
-        }
-
-        return RedirectToAction("CourseSelect");
-    }
-
-    // 退课操作 - 修改：添加学生信息到ViewBag
-    [HttpPost]
-    public async Task<IActionResult> DropCourse(string courseId)
-    {
-        var studentId = HttpContext.Session.GetString("UserId");
-        var student = await _studentRepository.GetStudentByIdAsync(studentId);
-        ViewBag.Student = student;
-
-        try
-        {
-            // 检查课程是否存在
-            var score = await _scoreRepository.GetScoreAsync(studentId, courseId);
-            if (score == null)
-            {
-                TempData["ErrorMessage"] = "未找到该课程记录！";
-                return RedirectToAction("Scores");
-            }
-
-            // 检查成绩是否为0（可退课）
-            if (score.GRADE > 0)
-            {
-                TempData["ErrorMessage"] = "已有成绩的课程不能退课！";
-                return RedirectToAction("Scores");
-            }
-
-            // 删除选课记录
-            var result = await _scoreRepository.DeleteScoreAsync(studentId, courseId);
-            TempData["SuccessMessage"] = "退课成功！";
-        }
-        catch (Exception ex)
-        {
-            TempData["ErrorMessage"] = $"退课失败：{ex.Message}";
-        }
-
-        return RedirectToAction("Scores");
-    }
-
-// ... 保持原有的 GetAvailableCoursesAsync 和 GetStudentScoresAsync 方法不变
-// 获取所有课程信息（包括是否已选和选课人数）
-private async Task<List<CourseInfo>> GetAvailableCoursesAsync(string studentId)
+        // 2. 选课大厅（多老师开课隔离展示）
+        [HttpGet]
+        public async Task<IActionResult> CourseSelect()
         {
             try
             {
-                // 获取所有课程
-                var allCourses = await _courseRepository.GetAllCoursesAsync();
-                if (allCourses == null || allCourses.Count == 0)
-                {
-                    Console.WriteLine("从数据库获取课程为空");
-                    return new List<CourseInfo>();
-                }
+                var studentId = HttpContext.Session.GetString("UserId");
+                if (string.IsNullOrEmpty(studentId)) return RedirectToAction("Login", "Account");
 
-                Console.WriteLine($"从数据库获取到 {allCourses.Count} 门课程");
+                // 【核心对齐】：SQL 别名必须与前端 row["列名"] 保持绝对一致
+                var sql = @"
+                    SELECT c.CNO, c.CNAME, c.CCREDIT, c.CTIME, c.Description,
+                           ISNULL(c.PreCNO, '') as PreCNO, 
+                           ISNULL(t.TNO, '') as TNO, 
+                           ISNULL(t.TNAME, '未分配') as TNAME,
+           
+                           -- 【核心修复】：外层必须有 () 包裹子查询，否则就会报 as 语法错误
+                           (SELECT COUNT(SNO) FROM Score subS WHERE RTRIM(subS.CNO) = RTRIM(c.CNO) AND RTRIM(subS.TNO) = RTRIM(t.TNO) AND (subS.GRADE = 0 OR subS.GRADE IS NULL)) as StudentCount,
+           
+                           -- 1. 当前学生是否选择了这位老师
+                           (SELECT CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END FROM Score WHERE RTRIM(SNO)=RTRIM(@SNO) AND RTRIM(CNO)=RTRIM(c.CNO) AND RTRIM(TNO)=RTRIM(t.TNO)) as IsSelectedThisTeacher,
+           
+                           -- 2. 当前学生在当前老师这里的修读状态与成绩
+                           ISNULL((SELECT TOP 1 SelectStatus FROM Score WHERE RTRIM(SNO)=RTRIM(@SNO) AND RTRIM(CNO)=RTRIM(c.CNO) AND RTRIM(TNO)=RTRIM(t.TNO)), -1) as MyStatusThisTeacher,
+                           ISNULL((SELECT TOP 1 GRADE FROM Score WHERE RTRIM(SNO)=RTRIM(@SNO) AND RTRIM(CNO)=RTRIM(c.CNO) AND RTRIM(TNO)=RTRIM(t.TNO)), 0) as MyGradeThisTeacher,
+           
+                           -- 3. 全局统计：该课程是否有任意给分记录（禁重修判定）
+                           (SELECT COUNT(*) FROM Score WHERE RTRIM(SNO)=RTRIM(@SNO) AND RTRIM(CNO)=RTRIM(c.CNO) AND GRADE > 0) as TotalGradedCount,
+           
+                           -- 4. 全局统计：该课程是否正处于排队或修读中 (兼容 GRADE 为 NULL)
+                           (SELECT COUNT(*) FROM Score WHERE RTRIM(SNO)=RTRIM(@SNO) AND RTRIM(CNO)=RTRIM(c.CNO) AND SelectStatus IN (0, 1) AND (GRADE = 0 OR GRADE IS NULL)) as TotalActiveCount
+                    FROM Course c
+                    INNER JOIN Teacher t ON RTRIM(c.CNO) = RTRIM(t.CNO)
+                    ORDER BY c.CNO ASC";
 
-                // 获取学生已选的课程
-                var studentScores = await _scoreRepository.GetScoresByStudentAsync(studentId);
-                var selectedCourseIds = studentScores?.Select(s => s.CNO).ToList() ?? new List<string>();
+                var dt = await _database.ExecuteQueryAsync(sql, new Microsoft.Data.SqlClient.SqlParameter("@SNO", studentId));
+                ViewBag.Student = await _studentRepository.GetStudentByIdAsync(studentId);
 
-                Console.WriteLine($"学生已选 {selectedCourseIds.Count} 门课程");
-
-                var courseInfos = new List<CourseInfo>();
-
-                foreach (var course in allCourses)
-                {
-                    try
-                    {
-                        // 获取该课程的选课人数
-                        var courseScores = await _scoreRepository.GetScoresByCourseAsync(course.CNO);
-                        var studentScore = studentScores?.FirstOrDefault(s => s.CNO == course.CNO);
-
-                        courseInfos.Add(new CourseInfo
-                        {
-                            CNO = course.CNO,
-                            CNAME = course.CNAME,
-                            CCREDIT = course.CCREDIT,
-                            CTIME = course.CTIME,
-                            IsSelected = selectedCourseIds.Contains(course.CNO),
-                            StudentCount = courseScores?.Count ?? 0,
-                            Grade = studentScore?.GRADE ?? 0
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"处理课程 {course.CNO} 时出错: {ex.Message}");
-                        continue;
-                    }
-                }
-
-                return courseInfos;
+                return View(dt);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"获取课程信息时出错: {ex.Message}");
-                return new List<CourseInfo>();
+                return Content($"<h3 style='color:red;'>选课中心加载失败：</h3><p>{ex.Message}</p>", "text/html;charset=utf-8");
             }
         }
 
-        // 获取学生成绩信息
-        private async Task<List<StudentScoreInfo>> GetStudentScoresAsync(string studentId)
+        // 3. 选课保存（绑定特定唯一老师的 TNO）
+        [HttpPost]
+        public async Task<IActionResult> SelectCourse(string courseId, string tno)
         {
-            try
+            var studentId = HttpContext.Session.GetString("UserId");
+            if (string.IsNullOrEmpty(studentId)) return RedirectToAction("Login", "Account");
+
+            var sqlExist = "SELECT COUNT(*) FROM Score WHERE RTRIM(SNO) = RTRIM(@SNO) AND RTRIM(CNO) = RTRIM(@CNO)";
+            var countExist = Convert.ToInt32(await _database.ExecuteScalarAsync(sqlExist, new SqlParameter("@SNO", studentId), new SqlParameter("@CNO", courseId.Trim())));
+            if (countExist > 0)
             {
-                // 获取学生的所有成绩记录
-                var scores = await _scoreRepository.GetScoresByStudentAsync(studentId);
-                if (scores == null || scores.Count == 0)
+                TempData["ErrorMessage"] = "您已申请或修读过该门课程，请勿重复选择！";
+                return RedirectToAction("CourseSelect");
+            }
+
+            // 先修课严密拦截
+            var sqlCourse = "SELECT PreCNO FROM Course WHERE RTRIM(CNO) = RTRIM(@CNO)";
+            var dtCourse = await _database.ExecuteQueryAsync(sqlCourse, new SqlParameter("@CNO", courseId.Trim()));
+            if (dtCourse.Rows.Count > 0)
+            {
+                var preCno = dtCourse.Rows[0]["PreCNO"]?.ToString()?.Trim();
+                if (!string.IsNullOrEmpty(preCno))
                 {
-                    Console.WriteLine("学生没有成绩记录");
-                    return new List<StudentScoreInfo>();
-                }
+                    var sqlCheck = "SELECT COUNT(*) FROM Score WHERE RTRIM(SNO) = RTRIM(@SNO) AND RTRIM(CNO) = RTRIM(@PreCNO) AND GRADE >= 60";
+                    var passedCount = Convert.ToInt32(await _database.ExecuteScalarAsync(sqlCheck, new SqlParameter("@SNO", studentId), new SqlParameter("@PreCNO", preCno)));
 
-                Console.WriteLine($"获取到 {scores.Count} 条成绩记录");
-
-                var scoreInfos = new List<StudentScoreInfo>();
-
-                foreach (var score in scores)
-                {
-                    try
+                    if (passedCount == 0)
                     {
-                        // 获取课程信息
-                        var course = await _courseRepository.GetCourseByIdAsync(score.CNO);
-                        if (course != null)
-                        {
-                            scoreInfos.Add(new StudentScoreInfo
-                            {
-                                CNO = score.CNO,
-                                CNAME = course.CNAME,
-                                GRADE = score.GRADE,
-                                CCREDIT = course.CCREDIT,
-                                // 成绩为0的课程可以退课
-                                CanDrop = score.GRADE == 0
-                            });
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"处理成绩记录 {score.CNO} 时出错: {ex.Message}");
-                        continue;
+                        var dtPreName = await _database.ExecuteQueryAsync("SELECT CNAME FROM Course WHERE RTRIM(CNO) = RTRIM(@PreCNO)", new SqlParameter("@PreCNO", preCno));
+                        string preName = dtPreName.Rows.Count > 0 ? dtPreName.Rows[0]["CNAME"].ToString().Trim() : preCno;
+                        TempData["ErrorMessage"] = $"选课拦截！您未通过该课程的先修课【{preName}】！";
+                        return RedirectToAction("CourseSelect");
                     }
                 }
+            }
 
-                return scoreInfos;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"获取成绩信息时出错: {ex.Message}");
-                return new List<StudentScoreInfo>();
-            }
+            // 写入选课表，同时锁定特定教师的 TNO
+            var sqlInsert = "INSERT INTO Score (SNO, CNO, GRADE, SelectStatus, TNO) VALUES (@SNO, @CNO, 0, 0, @TNO)";
+            await _database.ExecuteNonQueryAsync(sqlInsert, new SqlParameter("@SNO", studentId), new SqlParameter("@CNO", courseId.Trim()), new SqlParameter("@TNO", tno.Trim()));
+            TempData["SuccessMessage"] = "选课申请已提交，已绑定对应任课老师，请等待抽签！";
+            return RedirectToAction("CourseSelect");
         }
+
+        // 4. 我的成绩与课件下载中心
+        [HttpGet]
+        public async Task<IActionResult> Scores()
+        {
+            var studentId = HttpContext.Session.GetString("UserId");
+            if (string.IsNullOrEmpty(studentId)) return RedirectToAction("Login", "Account");
+
+            var sql = @"
+                SELECT sc.CNO, c.CNAME, sc.GRADE, c.CCREDIT, sc.SelectStatus, c.FilePath
+                FROM Score sc 
+                INNER JOIN Course c ON RTRIM(sc.CNO) = RTRIM(c.CNO)
+                WHERE RTRIM(sc.SNO) = RTRIM(@SNO) ORDER BY sc.CNO ASC";
+
+            var dt = await _database.ExecuteQueryAsync(sql, new SqlParameter("@SNO", studentId));
+            ViewBag.Student = await _studentRepository.GetStudentByIdAsync(studentId);
+            return View(dt);
+        }
+
+        // 5. 办理退课
+        [HttpPost]
+        public async Task<IActionResult> DropCourse(string courseId)
+        {
+            var studentId = HttpContext.Session.GetString("UserId");
+            if (string.IsNullOrEmpty(studentId)) return RedirectToAction("Login", "Account");
+
+            var sqlDelete = "DELETE FROM Score WHERE RTRIM(SNO) = RTRIM(@SNO) AND RTRIM(CNO) = RTRIM(@CNO) AND GRADE = 0";
+            await _database.ExecuteNonQueryAsync(sqlDelete, new SqlParameter("@SNO", studentId), new SqlParameter("@CNO", courseId.Trim()));
+
+            TempData["SuccessMessage"] = "撤销选课申请手续完成！";
+            return RedirectToAction("Scores");
+        }
+
+        // 6. 师生交互信箱
+        [HttpGet]
+        public async Task<IActionResult> Messages()
+        {
+            var studentId = HttpContext.Session.GetString("UserId");
+            if (string.IsNullOrEmpty(studentId)) return RedirectToAction("Login", "Account");
+
+            // 修复会话流：用自查询精准显示 SenderName，防止将自己发出的消息误判为系统管理员
+            var sqlMsg = @"
+                SELECT m.*, 
+                       CASE WHEN RTRIM(m.SenderID) = RTRIM(@SNO) THEN '我'
+                            ELSE ISNULL((SELECT TOP 1 TNAME FROM Teacher WHERE RTRIM(TNO) = RTRIM(m.SenderID)), '系统管理员')
+                       END as SenderName
+                FROM Message m 
+                WHERE RTRIM(m.ReceiverID) = RTRIM(@SNO) OR RTRIM(m.SenderID) = RTRIM(@SNO) 
+                ORDER BY m.SendTime DESC";
+            var dataTable = await _database.ExecuteQueryAsync(sqlMsg, new SqlParameter("@SNO", studentId));
+
+            // 精准锁定：只能联系已经“确定中签”或者“已经具有历史结课成绩”的【唯一对应任课老师】
+            var teacherSql = @"
+                SELECT DISTINCT t.TNO, t.TNAME, c.CNAME 
+                FROM Score s 
+                INNER JOIN Teacher t ON RTRIM(s.TNO) = RTRIM(t.TNO) 
+                INNER JOIN Course c ON RTRIM(t.CNO) = RTRIM(c.CNO) 
+                WHERE RTRIM(s.SNO) = RTRIM(@SNO) AND (s.SelectStatus = 1 OR s.GRADE > 0)";
+
+            ViewBag.MyTeachers = await _database.ExecuteQueryAsync(teacherSql, new SqlParameter("@SNO", studentId));
+            await _database.ExecuteNonQueryAsync(
+                "UPDATE Message SET IsRead = 1 WHERE RTRIM(ReceiverID) = RTRIM(@Id)",
+                new SqlParameter("@Id", studentId)
+            );
+            return View(dataTable);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> SendMessageToTeacher(string teacherId, string content)
+        {
+            var studentId = HttpContext.Session.GetString("UserId");
+
+            // 【核心防御】：防止全空格或空内容击穿数据库
+            if (string.IsNullOrWhiteSpace(content) || string.IsNullOrWhiteSpace(teacherId))
+            {
+                TempData["ErrorMessage"] = "发送失败：留言内容或收件人不能为空！";
+                return RedirectToAction("Messages");
+            }
+
+            var sql = "INSERT INTO Message (SenderID, ReceiverID, Content, SendTime, IsRead) VALUES (@SenderID, @ReceiverID, @Content, GETDATE(), 0)";
+            await _database.ExecuteNonQueryAsync(sql, new SqlParameter("@SenderID", studentId), new SqlParameter("@ReceiverID", teacherId.Trim()), new SqlParameter("@Content", content));
+            return RedirectToAction("Messages");
+        }
+
+        // 7. 动态无损下载（解决 doc 后缀不配对崩溃的 Bug）
+        [HttpGet]
+        public IActionResult DownloadFile(string fileName)
+        {
+            var studentId = HttpContext.Session.GetString("UserId");
+            var userRole = HttpContext.Session.GetString("UserRole");
+            if (string.IsNullOrEmpty(studentId) || userRole != "Student")
+            {
+                return RedirectToAction("Login", "Account");
+            }
+
+            if (string.IsNullOrEmpty(fileName)) return BadRequest("文件名无效");
+
+            var safeFileName = Path.GetFileName(fileName);
+            if (!string.Equals(safeFileName, fileName, StringComparison.Ordinal))
+            {
+                return BadRequest("文件名无效");
+            }
+
+            var filePath = Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "wwwroot",
+                "uploads",
+                safeFileName);
+
+            if (!System.IO.File.Exists(filePath))
+            {
+                return Content("<script>alert('该科目教师尚未上传电子课件！');history.go(-1);</script>", "text/html;charset=utf-8");
+            }
+
+            return PhysicalFile(filePath, "application/octet-stream", safeFileName);
+        }
+    }
 }

@@ -11,3 +11,17 @@
 # 忽略用户特定的配置
 *.user
 *.suo
+# 本地配置、日志与临时文件
+appsettings.Local.json
+.env
+*.log
+*.tmp
+
+# 课程演示时上传的文件仅保留在本机
+CourseSelectionSystem_Web/wwwroot/uploads/*
+!CourseSelectionSystem_Web/wwwroot/uploads/.gitkeep
+
+# 本地课程资料和临时记录
+/*.docx
+/123.txt
+/.agents/

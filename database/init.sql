@@ -1,0 +1,92 @@
+USE master;
+GO
+
+IF DB_ID(N'DatabasePrinciplesXSCJ') IS NULL
+BEGIN
+    CREATE DATABASE DatabasePrinciplesXSCJ;
+END;
+GO
+
+USE DatabasePrinciplesXSCJ;
+GO
+
+CREATE TABLE Student
+(
+    SNO NVARCHAR(20) NOT NULL PRIMARY KEY,
+    SNAME NVARCHAR(50) NOT NULL,
+    SSEX NVARCHAR(10) NOT NULL,
+    SAGE INT NOT NULL,
+    SDEPT NVARCHAR(50) NOT NULL
+);
+
+CREATE TABLE Course
+(
+    CNO NVARCHAR(20) NOT NULL PRIMARY KEY,
+    CNAME NVARCHAR(100) NOT NULL,
+    CTIME INT NOT NULL,
+    CCREDIT DECIMAL(4, 1) NOT NULL,
+    PreCNO NVARCHAR(20) NULL,
+    Description NVARCHAR(1000) NULL,
+    FilePath NVARCHAR(260) NULL,
+    CONSTRAINT FK_Course_PreCourse FOREIGN KEY (PreCNO) REFERENCES Course(CNO)
+);
+
+CREATE TABLE Teacher
+(
+    TNO NVARCHAR(20) NOT NULL PRIMARY KEY,
+    TNAME NVARCHAR(50) NOT NULL,
+    TSEX NVARCHAR(10) NOT NULL,
+    TDEPT NVARCHAR(50) NOT NULL,
+    CNO NVARCHAR(20) NULL,
+    CONSTRAINT FK_Teacher_Course FOREIGN KEY (CNO) REFERENCES Course(CNO)
+);
+
+CREATE TABLE Score
+(
+    SNO NVARCHAR(20) NOT NULL,
+    CNO NVARCHAR(20) NOT NULL,
+    TNO NVARCHAR(20) NOT NULL,
+    GRADE INT NOT NULL CONSTRAINT DF_Score_Grade DEFAULT 0,
+    SelectStatus INT NOT NULL CONSTRAINT DF_Score_SelectStatus DEFAULT 0,
+    CONSTRAINT PK_Score PRIMARY KEY (SNO, CNO),
+    CONSTRAINT FK_Score_Student FOREIGN KEY (SNO) REFERENCES Student(SNO),
+    CONSTRAINT FK_Score_Course FOREIGN KEY (CNO) REFERENCES Course(CNO),
+    CONSTRAINT FK_Score_Teacher FOREIGN KEY (TNO) REFERENCES Teacher(TNO),
+    CONSTRAINT CK_Score_Grade CHECK (GRADE BETWEEN 0 AND 100),
+    CONSTRAINT CK_Score_SelectStatus CHECK (SelectStatus IN (0, 1, 2))
+);
+
+CREATE TABLE Message
+(
+    MessageID INT IDENTITY(1, 1) NOT NULL PRIMARY KEY,
+    SenderID NVARCHAR(20) NOT NULL,
+    ReceiverID NVARCHAR(20) NOT NULL,
+    Content NVARCHAR(1000) NOT NULL,
+    SendTime DATETIME2 NOT NULL CONSTRAINT DF_Message_SendTime DEFAULT SYSDATETIME(),
+    IsRead BIT NOT NULL CONSTRAINT DF_Message_IsRead DEFAULT 0
+);
+GO
+
+INSERT INTO Course (CNO, CNAME, CTIME, CCREDIT, PreCNO, Description)
+VALUES
+    (N'CS101', N'程序设计基础', 48, 3.0, NULL, N'C# 与基础程序设计练习'),
+    (N'CS201', N'数据结构', 48, 3.0, N'CS101', N'线性表、树、图与基础算法'),
+    (N'CS301', N'计算机网络', 40, 2.5, N'CS101', N'计算机网络基础与协议实践');
+
+INSERT INTO Teacher (TNO, TNAME, TSEX, TDEPT, CNO)
+VALUES
+    (N'T1001', N'演示教师甲', N'女', N'计算机系', N'CS101'),
+    (N'T1002', N'演示教师乙', N'男', N'计算机系', N'CS201'),
+    (N'T1003', N'演示教师丙', N'男', N'计算机系', N'CS301');
+
+INSERT INTO Student (SNO, SNAME, SSEX, SAGE, SDEPT)
+VALUES
+    (N'S2026001', N'演示学生甲', N'女', 20, N'计算机系'),
+    (N'S2026002', N'演示学生乙', N'男', 21, N'计算机系'),
+    (N'S2026003', N'演示学生丙', N'男', 20, N'计算机系');
+
+INSERT INTO Score (SNO, CNO, TNO, GRADE, SelectStatus)
+VALUES
+    (N'S2026001', N'CS101', N'T1001', 86, 1),
+    (N'S2026002', N'CS101', N'T1001', 0, 0);
+GO
